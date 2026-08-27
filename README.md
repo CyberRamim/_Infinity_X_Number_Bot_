@@ -19,4 +19,4 @@
 
 ## 📞 Contact
 - Bot: [@Infinity_X_Number_Bot](https://t.me/Infinity_X_Number_Bot)
-- Owner: [@CyberRamim](https://t.me/ramimxs)
+- Owner: [@ramimxs](https://t.me/ramimxs)
