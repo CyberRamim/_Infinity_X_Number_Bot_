@@ -35,14 +35,10 @@ async def main():
     dp = Dispatcher()
     
     # ============================================
-    # 📌 হ্যান্ডলার রেজিস্টার (পরে যোগ হবে)
+    # 📌 সব হ্যান্ডলার রেজিস্টার
     # ============================================
-    # from bot.handlers.user import start, menu
-    # from bot.handlers.admin import dashboard
-    
-    # dp.include_router(start.router)
-    # dp.include_router(menu.router)
-    # dp.include_router(dashboard.router)
+    from bot.handlers.admin.complete_integration import register_all_handlers
+    register_all_handlers(dp)
     
     logger.info("✅ Bot is ready and waiting for updates!")
     
