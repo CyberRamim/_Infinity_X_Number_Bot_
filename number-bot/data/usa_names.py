@@ -1,6 +1,6 @@
 """
 🇺🇸 USA Names Database
-৫০০ Male + ৫০০ Female Names
+১৫০০ Male + ১৫০০ Female Names
 """
 
 MALE_NAMES = [
