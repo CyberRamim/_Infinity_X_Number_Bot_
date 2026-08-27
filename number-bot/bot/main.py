@@ -2,6 +2,7 @@ import asyncio
 import logging
 from bot.config import BOT_TOKEN
 from bot.database import db
+from bot.middlewares import ForceJoinMiddleware, MaintenanceMiddleware
 
 # ============================================
 # 📊 Logger Setup
@@ -33,6 +34,14 @@ async def main():
         default=DefaultBotProperties(parse_mode=ParseMode.MARKDOWN)
     )
     dp = Dispatcher()
+    
+    # ============================================
+    # 🛡️ Middleware রেজিস্টার
+    # ============================================
+    dp.message.middleware(ForceJoinMiddleware())
+    dp.callback_query.middleware(ForceJoinMiddleware())
+    dp.message.middleware(MaintenanceMiddleware())
+    dp.callback_query.middleware(MaintenanceMiddleware())
     
     # ============================================
     # 📌 সব হ্যান্ডলার রেজিস্টার
