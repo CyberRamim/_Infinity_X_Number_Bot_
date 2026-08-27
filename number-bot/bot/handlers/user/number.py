@@ -1,1 +1,445 @@
+"""
+📲 Number System
+ফিচার: VoltxSMS থেকে নাম্বার আনা, Custom Inventory, OTP হ্যান্ডলিং
+"""
 
+from aiogram import Router, F, types
+from aiogram.types import Message, CallbackQuery, InlineKeyboardButton
+from aiogram.utils.keyboard import InlineKeyboardBuilder
+from aiogram.fsm.context import FSMContext
+from aiogram.fsm.state import State, StatesGroup
+from datetime import datetime, timedelta
+import logging
+import asyncio
+import random
+import aiohttp
+
+from bot.database import (
+    users_col, settings_col, inventory_col, 
+    voltx_ranges_col, traffic_col, logs_col
+)
+from bot.config import VOLTX_TOKEN, USER_COMMISSION, USD_TO_BDT
+
+# ============================================
+# 📊 Logger
+# ============================================
+logger = logging.getLogger(__name__)
+
+# ============================================
+# 🧠 FSM States
+# ============================================
+class NumberStates(StatesGroup):
+    selecting_service = State()
+    selecting_country = State()
+    waiting_otp = State()
+
+# ============================================
+# 🚀 রাউটার
+# ============================================
+router = Router()
+
+# ============================================
+# 📊 Service Data (Admin Panel থেকে যোগ করা)
+# ============================================
+SERVICES = {
+    "whatsapp": "📱 WhatsApp",
+    "facebook": "📘 Facebook",
+    "telegram": "✈️ Telegram",
+    "instagram": "📷 Instagram",
+    "tiktok": "🎵 TikTok",
+    "snapchat": "👻 Snapchat",
+    "twitter": "🐦 Twitter",
+    "linkedin": "💼 LinkedIn",
+    "discord": "🎮 Discord",
+    "spotify": "🎵 Spotify"
+}
+
+# ============================================
+# 🌍 Country Data (Admin Panel থেকে যোগ করা)
+# ============================================
+COUNTRIES = {
+    "BD": {"name": "Bangladesh", "flag": "🇧🇩", "code": "+880"},
+    "US": {"name": "United States", "flag": "🇺🇸", "code": "+1"},
+    "UK": {"name": "United Kingdom", "flag": "🇬🇧", "code": "+44"},
+    "IN": {"name": "India", "flag": "🇮🇳", "code": "+91"},
+    "PK": {"name": "Pakistan", "flag": "🇵🇰", "code": "+92"},
+    "ZW": {"name": "Zimbabwe", "flag": "🇿🇼", "code": "+263"},
+    "EG": {"name": "Egypt", "flag": "🇪🇬", "code": "+20"},
+    "VE": {"name": "Venezuela", "flag": "🇻🇪", "code": "+58"},
+    "CM": {"name": "Cameroon", "flag": "🇨🇲", "code": "+237"},
+    "MZ": {"name": "Mozambique", "flag": "🇲🇿", "code": "+258"},
+    "MM": {"name": "Myanmar", "flag": "🇲🇲", "code": "+95"},
+    "LB": {"name": "Lebanon", "flag": "🇱🇧", "code": "+961"},
+    "SD": {"name": "Sudan", "flag": "🇸🇩", "code": "+249"},
+    "GH": {"name": "Ghana", "flag": "🇬🇭", "code": "+233"},
+    "GW": {"name": "Guinea-Bissau", "flag": "🇬🇼", "code": "+245"}
+}
+
+# ============================================
+# 🔧 হেল্পার: VoltxSMS থেকে নাম্বার আনা
+# ============================================
+async def get_numbers_from_voltx(service: str, country: str, quantity: int = 3):
+    """
+    📌 VoltxSMS API থেকে নাম্বার আনা
+    
+    Args:
+        service: সার্ভিসের নাম
+        country: দেশের কোড
+        quantity: কতটি নাম্বার
+    
+    Returns:
+        list: নাম্বারের লিস্ট অথবা None
+    """
+    settings = await settings_col().find_one({"id": "bot_settings"})
+    token = settings.get("voltx_token") or VOLTX_TOKEN
+    
+    if not token:
+        logger.warning("⚠️ VoltxSMS token not found!")
+        return None
+    
+    # VoltxSMS রেঞ্জ খোঁজা
+    ranges = await voltx_ranges_col().find({
+        "country": country,
+        "service": service
+    }).to_list(None)
+    
+    if not ranges:
+        logger.warning(f"⚠️ No range found for {country} - {service}")
+        return None
+    
+    numbers = []
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Content-Type": "application/json"
+    }
+    
+    for r in ranges:
+        base = int(r['range'].replace("X", "0"))
+        # quantity সংখ্যক নাম্বার জেনারেট
+        for i in range(quantity):
+            number = base + i
+            numbers.append(str(number))
+        
+        if len(numbers) >= quantity:
+            break
+    
+    if not numbers:
+        return None
+    
+    # API তে নাম্বার অ্যাসাইন করা (যদি প্রয়োজন)
+    # এখানে VoltxSMS এর আসল API কল হবে
+    # for number in numbers:
+    #     async with aiohttp.ClientSession() as session:
+    #         payload = {"number": number, "service": service, "country": country}
+    #         async with session.post(f"{VOLTX_API_URL}/assign", headers=headers, json=payload) as resp:
+    #             if resp.status != 200:
+    #                 return None
+    
+    return numbers
+
+# ============================================
+# 🔧 হেল্পার: Custom Inventory থেকে নাম্বার আনা
+# ============================================
+async def get_numbers_from_inventory(service: str, country: str, quantity: int = 3):
+    """
+    📌 Custom Inventory থেকে নাম্বার আনা
+    
+    Args:
+        service: সার্ভিসের নাম
+        country: দেশের কোড
+        quantity: কতটি নাম্বার
+    
+    Returns:
+        list: নাম্বারের লিস্ট অথবা None
+    """
+    numbers = []
+    
+    for _ in range(quantity):
+        number_doc = await inventory_col().find_one_and_update(
+            {
+                "service": service,
+                "country": country,
+                "used": False
+            },
+            {
+                "$set": {
+                    "used": True,
+                    "assigned_to": None,
+                    "assigned_at": datetime.utcnow()
+                }
+            },
+            sort=[("_id", 1)]
+        )
+        
+        if number_doc:
+            numbers.append(number_doc['number'])
+        else:
+            break
+    
+    return numbers if numbers else None
+
+# ============================================
+# 📲 Get Number - Service Selection
+# ============================================
+@router.message(F.text == "📲 Get Number")
+async def get_number_start(message: Message, state: FSMContext):
+    """
+    📲 নাম্বার নেওয়া শুরু - সার্ভিস সিলেকশন
+    """
+    user = await users_col().find_one({"user_id": message.from_user.id})
+    
+    # 🚫 বanned চেক
+    if user.get("banned", False):
+        await message.answer("🚫 You are banned!")
+        return
+    
+    # ⏳ কুলডাউন চেক
+    settings = await settings_col().find_one({"id": "bot_settings"})
+    cooldown = settings.get("cooldown", 2)
+    
+    last_req = await traffic_col().find_one(
+        {"user_id": message.from_user.id, "action": "number_request"},
+        sort=[("timestamp", -1)]
+    )
+    
+    if last_req:
+        elapsed = (datetime.utcnow() - last_req['timestamp']).total_seconds()
+        if elapsed < cooldown:
+            await message.answer(
+                f"⏳ **Please wait {int(cooldown - elapsed)} seconds**\n"
+                f"━━━━━━━━━━━━━━━━━━━━━\n"
+                f"💡 Cooldown: {cooldown}s"
+            )
+            return
+    
+    # সার্ভিস লিস্ট দেখানো
+    builder = InlineKeyboardBuilder()
+    
+    for key, name in SERVICES.items():
+        builder.row(
+            InlineKeyboardButton(
+                text=name,
+                callback_data=f"svc_{key}"
+            )
+        )
+    
+    builder.row(
+        InlineKeyboardButton(
+            text="⬅️ Back",
+            callback_data="back_to_menu"
+        )
+    )
+    
+    await message.answer(
+        f"📲 **Select Service**\n"
+        f"━━━━━━━━━━━━━━━━━━━━━\n"
+        f"💡 Choose a service:",
+        reply_markup=builder.as_markup()
+    )
+    
+    await state.set_state(NumberStates.selecting_service)
+
+# ============================================
+# 🌍 Country Selection
+# ============================================
+@router.callback_query(F.data.startswith("svc_"))
+async def select_country(call: CallbackQuery, state: FSMContext):
+    """
+    🌍 সার্ভিস সিলেক্ট করার পর দেশ নির্বাচন
+    """
+    service = call.data.replace("svc_", "")
+    await state.update_data(service=service)
+    
+    builder = InlineKeyboardBuilder()
+    
+    for code, data in COUNTRIES.items():
+        # প্রতিটি দেশের জন্য কত নাম্বার বাকি আছে
+        count = await inventory_col().count_documents({
+            "service": service,
+            "country": code,
+            "used": False
+        })
+        
+        # VoltxSMS রেঞ্জ চেক
+        voltx_count = await voltx_ranges_col().count_documents({
+            "service": service,
+            "country": code
+        })
+        
+        total = count + voltx_count
+        
+        if total > 0:
+            builder.row(
+                InlineKeyboardButton(
+                    text=f"{data['flag']} {data['name']} ({data['code']}) — {total} available",
+                    callback_data=f"cnt_{code}_{service}"
+                )
+            )
+    
+    builder.row(
+        InlineKeyboardButton(
+            text="⬅️ Back",
+            callback_data="back_to_menu"
+        )
+    )
+    
+    await call.message.edit_text(
+        f"🌍 **Select Country**\n"
+        f"━━━━━━━━━━━━━━━━━━━━━\n"
+        f"📱 Service: {SERVICES.get(service, service)}\n"
+        f"━━━━━━━━━━━━━━━━━━━━━\n"
+        f"💡 Choose a country:",
+        reply_markup=builder.as_markup()
+    )
+    
+    await state.set_state(NumberStates.selecting_country)
+
+# ============================================
+# ☎️ নাম্বার জেনারেট
+# ============================================
+@router.callback_query(F.data.startswith("cnt_"))
+async def generate_numbers(call: CallbackQuery, state: FSMContext):
+    """
+    ☎️ নাম্বার জেনারেট ও দেখানো
+    """
+    data = call.data.replace("cnt_", "").split("_")
+    country = data[0]
+    service = data[1]
+    
+    user_id = call.from_user.id
+    
+    # 📝 ট্রাফিক লগ
+    await traffic_col().insert_one({
+        "user_id": user_id,
+        "action": "number_request",
+        "service": service,
+        "country": country,
+        "timestamp": datetime.utcnow()
+    })
+    
+    # ⏳ লোডিং অ্যানিমেশন
+    loading_msg = await call.message.answer(
+        f"⏳ **Processing...**\n"
+        f"━━━━━━━━━━━━━━━━━━━━━\n"
+        f"🔄 Fetching numbers from VoltxSMS...\n"
+        f"▰▰▰▰▰▰▰▰▰▰ 100%\n"
+        f"━━━━━━━━━━━━━━━━━━━━━"
+    )
+    
+    await asyncio.sleep(1.5)
+    await loading_msg.delete()
+    
+    # নাম্বার আনা
+    settings = await settings_col().find_one({"id": "bot_settings"})
+    quantity = settings.get("default_qty", 3)
+    
+    # ১. VoltxSMS থেকে চেষ্টা
+    numbers = await get_numbers_from_voltx(service, country, quantity)
+    
+    # ২. Voltx না পেলে Custom Inventory থেকে
+    if not numbers:
+        numbers = await get_numbers_from_inventory(service, country, quantity)
+    
+    if not numbers:
+        await call.message.answer(
+            f"❌ **No Numbers Available!**\n"
+            f"━━━━━━━━━━━━━━━━━━━━━\n"
+            f"📱 Service: {SERVICES.get(service, service)}\n"
+            f"🌍 Country: {COUNTRIES.get(country, {}).get('name', country)}\n"
+            f"━━━━━━━━━━━━━━━━━━━━━\n"
+            f"💡 Please try another country or service."
+        )
+        return
+    
+    # নাম্বার ফরম্যাট
+    number_text = ""
+    for num in numbers:
+        number_text += f"☎️ `{num}`\n"
+    
+    # কিবোর্ড
+    builder = InlineKeyboardBuilder()
+    builder.row(
+        InlineKeyboardButton(
+            text="🔄 Change Number",
+            callback_data=f"change_num_{country}_{service}"
+        )
+    )
+    builder.row(
+        InlineKeyboardButton(
+            text="🌍 Change Country",
+            callback_data="back_to_country"
+        )
+    )
+    builder.row(
+        InlineKeyboardButton(
+            text="📤 OTP Group",
+            callback_data="otp_group"
+        )
+    )
+    
+    # নাম্বার সেভ করা (OTP চেকের জন্য)
+    await state.update_data(
+        current_numbers=numbers,
+        current_service=service,
+        current_country=country,
+        number_assigned_at=datetime.utcnow().isoformat()
+    )
+    
+    await call.message.edit_text(
+        f"📲 **Your Numbers**\n"
+        f"━━━━━━━━━━━━━━━━━━━━━\n"
+        f"🌍 Country: {COUNTRIES.get(country, {}).get('flag', '')} {COUNTRIES.get(country, {}).get('name', country)} ({country})\n"
+        f"📱 Service: {SERVICES.get(service, service)}\n"
+        f"━━━━━━━━━━━━━━━━━━━━━\n"
+        f"{number_text}"
+        f"━━━━━━━━━━━━━━━━━━━━━\n"
+        f"🌀 `Waiting for OTP........`\n"
+        f"⏰ `{datetime.now().strftime('%I:%M %p')}`\n"
+        f"━━━━━━━━━━━━━━━━━━━━━\n"
+        f"💡 Tap on any number to copy.",
+        reply_markup=builder.as_markup(),
+        parse_mode="Markdown"
+    )
+    
+    await state.set_state(NumberStates.waiting_otp)
+
+# ============================================
+# 🔄 Change Number
+# ============================================
+@router.callback_query(F.data.startswith("change_num_"))
+async def change_number(call: CallbackQuery, state: FSMContext):
+    """
+    🔄 নাম্বার চেইঞ্জ
+    """
+    data = call.data.replace("change_num_", "").split("_")
+    country = data[0]
+    service = data[1]
+    
+    await generate_numbers(call, state)
+
+# ============================================
+# 🌍 Change Country (Back to Country List)
+# ============================================
+@router.callback_query(F.data == "back_to_country")
+async def back_to_country(call: CallbackQuery, state: FSMContext):
+    """
+    🌍 দেশের লিস্টে ফেরত
+    """
+    data = await state.get_data()
+    service = data.get("service")
+    
+    if service:
+        await select_country(call, state)
+    else:
+        await get_number_start(call.message, state)
+
+# ============================================
+# 📋 Copy Number Handler
+# ============================================
+@router.callback_query(F.data.startswith("copy_num_"))
+async def copy_number(call: CallbackQuery):
+    """
+    📋 নাম্বার কপি
+    """
+    number = call.data.replace("copy_num_", "")
+    await call.answer(f"☎️ {number} copied!", show_alert=True)
