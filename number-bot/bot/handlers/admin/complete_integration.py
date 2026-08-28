@@ -1,68 +1,46 @@
-"""
-🔗 Complete System Integration
-ফিচার: সব হ্যান্ডলার রেজিস্টার, মেইন মেনু আপডেট
-"""
-
-from aiogram import Router, F, types
-from aiogram.types import Message, CallbackQuery, InlineKeyboardButton
-from aiogram.utils.keyboard import InlineKeyboardBuilder
+from aiogram import Router
 import logging
 
-from bot.handlers.admin.admin import admin_panel
-from bot.handlers.admin.dashboard import admin_dashboard
-from bot.handlers.admin.users import admin_users
-from bot.handlers.admin.services import admin_services
-from bot.handlers.admin.countries import admin_countries
-from bot.handlers.admin.broadcast import broadcast_menu
-from bot.handlers.admin.force_join import force_join_menu
-from bot.handlers.admin.admins import admin_management
-from bot.handlers.admin.system import system_control
-from bot.handlers.admin.messages import message_management
-from bot.handlers.admin.maintenance import maintenance_menu
-from bot.handlers.admin.providers import provider_management
-from bot.handlers.admin.traffic_dashboard import admin_traffic
-from bot.handlers.admin.withdrawals import admin_withdrawals
-from bot.handlers.admin.backup import admin_backup
-from bot.handlers.admin.logs import admin_logs
-from bot.handlers.admin.inventory import admin_inventory
-from bot.handlers.admin.voltx_ranges import admin_voltx_ranges
-
 logger = logging.getLogger(__name__)
-
-# ============================================
-# 🚀 রাউটার
-# ============================================
 router = Router()
 
-# ============================================
-# 📌 সব হ্যান্ডলার রেজিস্টার
-# ============================================
 def register_all_handlers(dp):
-    """
-    📌 সব হ্যান্ডলার রেজিস্টার
-    """
-    # Admin handlers
-    dp.include_router(admin_panel.router)
-    dp.include_router(admin_dashboard.router)
-    dp.include_router(admin_users.router)
-    dp.include_router(admin_services.router)
-    dp.include_router(admin_countries.router)
-    dp.include_router(broadcast_menu.router)
-    dp.include_router(force_join_menu.router)
-    dp.include_router(admin_management.router)
-    dp.include_router(system_control.router)
-    dp.include_router(message_management.router)
-    dp.include_router(maintenance_menu.router)
-    dp.include_router(provider_management.router)
-    dp.include_router(admin_traffic.router)
-    dp.include_router(admin_withdrawals.router)
-    dp.include_router(admin_backup.router)
-    dp.include_router(admin_logs.router)
-    dp.include_router(admin_inventory.router)
-    dp.include_router(admin_voltx_ranges.router)
+    """📌 সব হ্যান্ডলার রেজিস্টার"""
     
-    # User handlers
-    from bot.handlers.user import start, menu, usa_name, twofa, number, balance, traffic, referral, support, withdraw, settings, language
+    # Admin Handlers
+    from bot.handlers.admin import (
+        admin, dashboard, users, services, countries,
+        broadcast, force_join, admins, system, messages,
+        maintenance, providers, traffic_dashboard, withdrawals,
+        backup, logs, inventory, voltx_ranges
+    )
+    
+    dp.include_router(admin.router)
+    dp.include_router(dashboard.router)
+    dp.include_router(users.router)
+    dp.include_router(services.router)
+    dp.include_router(countries.router)
+    dp.include_router(broadcast.router)
+    dp.include_router(force_join.router)
+    dp.include_router(admins.router)
+    dp.include_router(system.router)
+    dp.include_router(messages.router)
+    dp.include_router(maintenance.router)
+    dp.include_router(providers.router)
+    dp.include_router(traffic_dashboard.router)
+    dp.include_router(withdrawals.router)
+    dp.include_router(backup.router)
+    dp.include_router(logs.router)
+    dp.include_router(inventory.router)
+    dp.include_router(voltx_ranges.router)
+    
+    # User Handlers
+    from bot.handlers.user import (
+        start, menu, usa_name, twofa, number,
+        balance, traffic, referral, support,
+        withdraw, settings, language
+    )
+    
     dp.include_router(start.router)
     dp.include_router(menu.router)
     dp.include_router(usa_name.router)
