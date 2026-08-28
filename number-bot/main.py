@@ -1,83 +1,234 @@
+"""
+🚀 Main Entry Point - Complete Version
+ফিচার: বট চালু, হেলথ চেক, মিডলওয়্যার, হ্যান্ডলার রেজিস্টার, গ্রেসফুল শাটডাউন
+"""
+
 import asyncio
 import logging
+import sys
 import os
-from aiogram import Bot, Dispatcher, types
-from aiogram.filters import Command
+import signal
+import traceback
+from datetime import datetime
 from aiohttp import web
 
 # ============================================
-# Logger
+# 🔧 Python Path Setup
 # ============================================
-logging.basicConfig(level=logging.INFO)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from bot.config import BOT_TOKEN, BOT_USERNAME, PORT, HOST, DEBUG, OWNER_ID
+from bot.database import db
+
+# ============================================
+# 📊 Logger Setup
+# ============================================
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
 logger = logging.getLogger(__name__)
 
 # ============================================
-# Config
+# 🌐 Global Variables
 # ============================================
-from bot.config import BOT_TOKEN
+start_time = datetime.utcnow()
+bot_instance = None
+dp_instance = None
 
 # ============================================
-# Bot + Dispatcher
-# ============================================
-bot = Bot(token=BOT_TOKEN)
-dp = Dispatcher()
-
-# ============================================
-# Health Check Handler (Render-এর জন্য)
+# 🩺 Health Check Handler (Render-এর জন্য)
 # ============================================
 async def health_check(request):
-    return web.Response(text="✅ Bot is running!", status=200)
-
-# ============================================
-# /start কমান্ড
-# ============================================
-@dp.message(Command("start"))
-async def start_cmd(message: types.Message):
-    await message.answer(
-        f"✅ Hello {message.from_user.first_name}!\n"
-        f"Your bot is working!\n"
-        f"🆔 ID: {message.from_user.id}"
+    """Render-কে জানায় বট লাইভ আছে"""
+    return web.Response(
+        text=f"✅ {BOT_USERNAME} is Alive!",
+        status=200
     )
 
 # ============================================
-# /ping কমান্ড
+# 📊 Status Check Handler
 # ============================================
-@dp.message(Command("ping"))
-async def ping_cmd(message: types.Message):
-    await message.answer("🏓 Pong!")
+async def status_check(request):
+    """বটের ডিটেইলস দেখানোর জন্য"""
+    uptime = (datetime.utcnow() - start_time).total_seconds()
+    hours = int(uptime // 3600)
+    minutes = int((uptime % 3600) // 60)
+    
+    return web.json_response({
+        "status": "running",
+        "bot": f"@{BOT_USERNAME}",
+        "owner_id": OWNER_ID,
+        "database": "connected" if db.connected else "disconnected",
+        "uptime": f"{hours}h {minutes}m",
+        "started_at": start_time.isoformat(),
+        "version": "2.0.0",
+        "debug": DEBUG
+    })
 
 # ============================================
-# অন্য সব মেসেজ
+# 🏠 Root Handler
 # ============================================
-@dp.message()
-async def echo(message: types.Message):
-    await message.answer(f"You said: {message.text}")
+async def root_handler(request):
+    return web.Response(
+        text=f"🚀 {BOT_USERNAME} is running!\nVisit /health for status.",
+        status=200
+    )
 
 # ============================================
-# 🚀 Main Function (Web Server + Bot Polling)
+# 🤖 Bot Start Function
+# ============================================
+async def start_bot():
+    """বট চালানো"""
+    global bot_instance, dp_instance
+    
+    logger.info("=" * 60)
+    logger.info(f"🚀 Starting {BOT_USERNAME}...")
+    logger.info("=" * 60)
+    
+    # ============================================
+    # 📦 ডাটাবেস কানেক্ট
+    # ============================================
+    try:
+        await db.connect()
+        logger.info("✅ Database connected successfully!")
+    except Exception as e:
+        logger.error(f"❌ Database connection failed: {e}")
+        logger.error(traceback.format_exc())
+        return
+
+    # ============================================
+    # 🤖 Aiogram Setup
+    # ============================================
+    try:
+        from aiogram import Bot, Dispatcher
+        from aiogram.client.default import DefaultBotProperties
+        from aiogram.enums import ParseMode
+
+        bot_instance = Bot(
+            token=BOT_TOKEN,
+            default=DefaultBotProperties(parse_mode=ParseMode.MARKDOWN)
+        )
+        dp_instance = Dispatcher()
+        logger.info("✅ Bot and Dispatcher created successfully!")
+    except Exception as e:
+        logger.error(f"❌ Aiogram setup failed: {e}")
+        logger.error(traceback.format_exc())
+        return
+
+    # ============================================
+    # 🛡️ Middleware Register (ঐচ্ছিক)
+    # ============================================
+    try:
+        # Force Join Middleware
+        from bot.middlewares import ForceJoinMiddleware, MaintenanceMiddleware
+        dp_instance.message.middleware(ForceJoinMiddleware())
+        dp_instance.callback_query.middleware(ForceJoinMiddleware())
+        dp_instance.message.middleware(MaintenanceMiddleware())
+        dp_instance.callback_query.middleware(MaintenanceMiddleware())
+        logger.info("✅ Middleware registered successfully!")
+    except Exception as e:
+        logger.warning(f"⚠️ Middleware registration failed: {e}")
+        logger.warning("⚠️ Continuing without middleware...")
+
+    # ============================================
+    # 📌 সব Handler Register
+    # ============================================
+    try:
+        from bot.handlers.admin.complete_integration import register_all_handlers
+        register_all_handlers(dp_instance)
+        logger.info("✅ All handlers registered successfully!")
+    except Exception as e:
+        logger.error(f"❌ Handler registration failed: {e}")
+        logger.error(traceback.format_exc())
+        return
+
+    logger.info("=" * 60)
+    logger.info("✅ Bot is ready and waiting for updates!")
+    logger.info(f"🤖 Bot: @{BOT_USERNAME}")
+    logger.info(f"🆔 ID: {BOT_TOKEN[:10]}...")
+    logger.info(f"👑 Owner: {OWNER_ID}")
+    logger.info("=" * 60)
+    
+    # ============================================
+    # ⏳ Polling Start
+    # ============================================
+    try:
+        await dp_instance.start_polling(
+            bot_instance,
+            skip_updates=True,
+            allowed_updates=["message", "callback_query", "inline_query"]
+        )
+    except Exception as e:
+        logger.error(f"❌ Polling error: {e}")
+        logger.error(traceback.format_exc())
+    finally:
+        await db.disconnect()
+        if bot_instance:
+            await bot_instance.session.close()
+        logger.info("🛑 Bot stopped!")
+
+# ============================================
+# 🏃‍♂️ Main Function
 # ============================================
 async def main():
-    # ওয়েব সার্ভার চালু (Render-এর জন্য)
+    """মেইন ফাংশন - বট + ওয়েব সার্ভার চালু"""
+    
+    # ============================================
+    # 🖥️ Web Server (Health Check এর জন্য)
+    # ============================================
     app = web.Application()
-    app.router.add_get("/", health_check)
-    app.router.add_get("/health", health_check)
-
+    app.router.add_get('/', root_handler)
+    app.router.add_get('/health', health_check)
+    app.router.add_get('/status', status_check)
+    
     runner = web.AppRunner(app)
     await runner.setup()
-
-    # Render-এর দেওয়া পোর্ট ব্যবহার করো
-    port = int(os.environ.get("PORT", 10000))
-    site = web.TCPSite(runner, "0.0.0.0", port)
+    
+    site = web.TCPSite(runner, HOST, PORT)
     await site.start()
-
-    logger.info(f"🌐 Web server running on port {port}")
-
-    # বট পোলিং শুরু
-    logger.info("🚀 Bot is starting...")
+    logger.info(f"🌐 Health check server running on port {PORT}")
+    logger.info(f"🔗 Health URL: https://{BOT_USERNAME}.onrender.com/health")
+    
+    # ============================================
+    # 🤖 বট চালু
+    # ============================================
     try:
-        await dp.start_polling(bot)
+        await start_bot()
     except Exception as e:
         logger.error(f"❌ Bot error: {e}")
+        logger.error(traceback.format_exc())
+        raise
 
+# ============================================
+# 🛑 Graceful Shutdown
+# ============================================
+def handle_shutdown(signum, frame):
+    """সিগন্যাল হ্যান্ডলার - বট বন্ধ করার জন্য"""
+    logger.info(f"🛑 Received signal {signum}, shutting down gracefully...")
+    sys.exit(0)
+
+def handle_exception(exc_type, exc_value, exc_traceback):
+    """অন্যন্য Exception হ্যান্ডলার"""
+    logger.error("❌ Unhandled exception:")
+    logger.error("".join(traceback.format_exception(exc_type, exc_value, exc_traceback)))
+
+# ============================================
+# 🏃‍♂️ Run
+# ============================================
 if __name__ == "__main__":
-    asyncio.run(main())
+    # সিগন্যাল হ্যান্ডলার রেজিস্টার
+    signal.signal(signal.SIGINT, handle_shutdown)
+    signal.signal(signal.SIGTERM, handle_shutdown)
+    
+    # Exception হ্যান্ডলার
+    sys.excepthook = handle_exception
+    
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        logger.info("🛑 Bot stopped by user!")
+    except Exception as e:
+        logger.error(f"❌ Fatal error: {e}")
+        logger.error(traceback.format_exc())
+        sys.exit(1)
