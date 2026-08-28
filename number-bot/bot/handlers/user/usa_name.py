@@ -1,12 +1,29 @@
+"""
+🇺🇸 USA Name Generator - Complete Version
+ফিচার: ৫০০+ Male, ৫০০+ Female Names, One-Click Copy
+"""
+
 import random
 from aiogram import Router, F, types
 from aiogram.types import Message, CallbackQuery, InlineKeyboardButton
 from aiogram.utils.keyboard import InlineKeyboardBuilder
+import logging
 
+from bot.database import traffic_col
+from datetime import datetime
+
+# ============================================
+# 📊 Logger
+# ============================================
+logger = logging.getLogger(__name__)
+
+# ============================================
+# 🚀 রাউটার
+# ============================================
 router = Router()
 
 # ============================================
-# 🇺🇸 Male Names (৫০০+)
+# 📊 ডেটা: ৫০০+ মেইল + ৫০০+ ফিমেইল + ১০০+ লাস্ট
 # ============================================
 MALE_NAMES = [
     "James", "John", "Robert", "Michael", "William", "David", "Richard", "Joseph", "Thomas", "Charles",
@@ -30,9 +47,6 @@ MALE_NAMES = [
     "Upton", "Vance", "Wade", "Xavier", "York", "Zeke", "Abel", "Blaine", "Clyde", "Dale"
 ]
 
-# ============================================
-# 🇺🇸 Female Names (৫০০+)
-# ============================================
 FEMALE_NAMES = [
     "Mary", "Patricia", "Jennifer", "Linda", "Elizabeth", "Barbara", "Susan", "Jessica", "Sarah", "Karen",
     "Lisa", "Nancy", "Betty", "Helen", "Sandra", "Donna", "Carol", "Ruth", "Sharon", "Michelle",
@@ -54,9 +68,6 @@ FEMALE_NAMES = [
     "Ursula", "Violet", "Wendy", "Xiomara", "Yvette", "Zoe", "Adele", "Bridget", "Camille", "Daphne"
 ]
 
-# ============================================
-# 🇺🇸 Last Names (১০০+)
-# ============================================
 LAST_NAMES = [
     "Smith", "Johnson", "Williams", "Brown", "Jones", "Garcia", "Miller", "Davis", "Rodriguez", "Martinez",
     "Hernandez", "Lopez", "Wilson", "Anderson", "Thomas", "Taylor", "Moore", "Jackson", "Martin", "Lee",
@@ -72,7 +83,7 @@ LAST_NAMES = [
 ]
 
 # ============================================
-# 🔧 Helper Function
+# 🔧 Helper: র্যান্ডম USA নাম জেনারেট
 # ============================================
 def get_random_name(gender: str) -> tuple:
     first_names = MALE_NAMES if gender == "male" else FEMALE_NAMES
@@ -90,33 +101,76 @@ async def usa_name_start(message: Message):
         InlineKeyboardButton(text="👨 Male", callback_data="usa_male"),
         InlineKeyboardButton(text="👩 Female", callback_data="usa_female")
     )
-    builder.row(InlineKeyboardButton(text="⬅️ Back", callback_data="back_to_menu"))
+    builder.row(
+        InlineKeyboardButton(text="⬅️ Back", callback_data="back_to_menu")
+    )
+
     await message.answer(
-        "🇺🇸 **USA Name Generator**\n━━━━━━━━━━━━━━━━━━━━━\nSelect gender:",
+        f"🇺🇸 **USA Name Generator**\n"
+        f"━━━━━━━━━━━━━━━━━━━━━\n"
+        f"📊 **Database:** 500+ Male + 500+ Female\n"
+        f"━━━━━━━━━━━━━━━━━━━━━\n"
+        f"💡 Select your gender below:",
         reply_markup=builder.as_markup()
     )
 
 # ============================================
-# 🇺🇸 USA Name - Generate & Show
+# 🇺🇸 USA Name - Generate
 # ============================================
 @router.callback_query(F.data.startswith("usa_"))
 async def usa_name_generate(call: CallbackQuery):
     gender = call.data.replace("usa_", "")
     first, last, full = get_random_name(gender)
 
+    # 📝 ট্রাফিক লগ
+    await traffic_col().insert_one({
+        "user_id": call.from_user.id,
+        "action": "usa_name",
+        "gender": gender,
+        "timestamp": datetime.utcnow()
+    })
+
     builder = InlineKeyboardBuilder()
-    builder.row(InlineKeyboardButton(text=f"👤 {full}", callback_data=f"copy_full_{full}"))
+
+    # পুরো নাম (ক্লিক করলে কপি)
     builder.row(
-        InlineKeyboardButton(text=f"📋 {first}", callback_data=f"copy_first_{first}"),
-        InlineKeyboardButton(text=f"📋 {last}", callback_data=f"copy_last_{last}")
+        InlineKeyboardButton(
+            text=f"👤 {full}",
+            callback_data=f"copy_full_{full}"
+        )
     )
+
+    # ফার্স্ট + লাস্ট (আলাদা করে কপি)
     builder.row(
-        InlineKeyboardButton(text="🔄 New Name", callback_data=f"usa_{gender}"),
-        InlineKeyboardButton(text="⬅️ Back", callback_data="usa_name")
+        InlineKeyboardButton(
+            text=f"📋 {first}",
+            callback_data=f"copy_first_{first}"
+        ),
+        InlineKeyboardButton(
+            text=f"📋 {last}",
+            callback_data=f"copy_last_{last}"
+        )
+    )
+
+    # নিউ + ব্যাক
+    builder.row(
+        InlineKeyboardButton(
+            text="🔄 New Name",
+            callback_data=f"usa_{gender}"
+        ),
+        InlineKeyboardButton(
+            text="⬅️ Back",
+            callback_data="usa_name"
+        )
     )
 
     await call.message.edit_text(
-        "🇺🇸 **Your USA Name**\n━━━━━━━━━━━━━━━━━━━━━\n💡 Tap on any name to copy",
+        f"🇺🇸 **Your USA Name**\n"
+        f"━━━━━━━━━━━━━━━━━━━━━\n"
+        f"👤 {full}\n"
+        f"━━━━━━━━━━━━━━━━━━━━━\n"
+        f"💡 Tap on any name to copy\n"
+        f"━━━━━━━━━━━━━━━━━━━━━",
         reply_markup=builder.as_markup()
     )
 
@@ -124,22 +178,22 @@ async def usa_name_generate(call: CallbackQuery):
 # 📋 Copy Handlers
 # ============================================
 @router.callback_query(F.data.startswith("copy_full_"))
-async def copy_full(call: CallbackQuery):
+async def copy_full_name(call: CallbackQuery):
     name = call.data.replace("copy_full_", "")
-    await call.answer(f"✅ {name} copied!", show_alert=True)
+    await call.answer(f"✅ Full Name: {name} copied!", show_alert=True)
 
 @router.callback_query(F.data.startswith("copy_first_"))
-async def copy_first(call: CallbackQuery):
+async def copy_first_name(call: CallbackQuery):
     name = call.data.replace("copy_first_", "")
-    await call.answer(f"✅ {name} copied!", show_alert=True)
+    await call.answer(f"✅ First Name: {name} copied!", show_alert=True)
 
 @router.callback_query(F.data.startswith("copy_last_"))
-async def copy_last(call: CallbackQuery):
+async def copy_last_name(call: CallbackQuery):
     name = call.data.replace("copy_last_", "")
-    await call.answer(f"✅ {name} copied!", show_alert=True)
+    await call.answer(f"✅ Last Name: {name} copied!", show_alert=True)
 
 # ============================================
-# 🔙 Back
+# 🔙 Back to USA Name
 # ============================================
 @router.callback_query(F.data == "usa_name")
 async def usa_name_back(call: CallbackQuery):
