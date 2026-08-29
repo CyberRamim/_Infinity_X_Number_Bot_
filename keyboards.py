@@ -215,6 +215,10 @@ class Keyboards:
                 InlineKeyboardButton("🔗 Update Support / Channel Links", callback_data="admin_update_links"),
                 InlineKeyboardButton("📊 System Analytics", callback_data="admin_analytics")
             ],
+            # 🟢 নতুন VoltxSMS API Key সেট করার বাটন যোগ করা হলো:
+            [
+                InlineKeyboardButton("🔑 Set VoltxSMS API Key", callback_data="admin_set_voltx_key")
+            ],
             [
                 InlineKeyboardButton("❌ Close Admin Panel", callback_data="admin_close")
             ]
