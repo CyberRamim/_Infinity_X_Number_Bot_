@@ -49,10 +49,10 @@ async def middleware_check(update: Update, context: ContextTypes.DEFAULT_TYPE) -
 
     # 1. Register User in Database if Not Exists
     db.register_or_get_user(
-        user_id=user.id,
-        username=user.username,
-        full_name=user.full_name
-    )
+    user_id=user.id,
+    username=user.username,
+    first_name=user.first_name
+)
 
     # Allow Admins to Bypass Force Join Checks
     if user.id in ADMIN_IDS:
