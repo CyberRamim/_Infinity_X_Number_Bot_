@@ -1,7 +1,7 @@
 import asyncio
 import logging
 import aiohttp
-from typing import Dict, Any, Optional, Tuple, Union
+from typing import Tuple, Dict, Any, List, Optional
 from config import (
     VOLTXSMS_BASE_URL,
     VOLTXSMS_M_TOKEN,
