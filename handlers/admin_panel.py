@@ -1,259 +1,292 @@
-from aiogram import types, Dispatcher
-from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
+import logging
+from typing import Dict, Any
+from telegram import Update, InlineKeyboardMarkup, InlineKeyboardButton
+from telegram.ext import (
+    ContextTypes, 
+    CommandHandler, 
+    CallbackQueryHandler, 
+    MessageHandler, 
+    filters
+)
+
+from config import ADMIN_IDS, DEFAULT_SUPPORT_BOT, DEFAULT_OTP_GROUP_LINK
 from database import db
-from config import ADMIN_IDS, MAX_RANGES_PER_COUNTRY
+from keyboards import kb
 
-# ==============================================================================
-# 1. ADMIN PANEL HOME DASHBOARD
-# ==============================================================================
-async def cmd_admin_panel(message: types.Message):
+logger = logging.getLogger("AdminPanelHandler")
+
+# Global dynamic admin state tracking for multi-step prompts
+ADMIN_STATES: Dict[int, Dict[str, Any]] = {}
+
+class AdminPanelHandler:
     """
-    Opens the master administrator control panel if user ID is in ADMIN_IDS.
+    =============================================================================
+    MASTER ADMIN PANEL CONTROL ENGINE
+    Provides Command & Callback Handlers for User Balance Management (+/-),
+    System Wide Mass Broadcasts, Dynamic System Toggles (ON/OFF), Custom
+    Country Rates & Range Management, and Bot Configuration Settings.
+    =============================================================================
     """
-    user_id = message.from_user.id
-    if user_id not in ADMIN_IDS:
-        await message.reply("<b>❌ Access Denied!</b> <i>You are not authorized to use the admin panel.</i> 🛡️", parse_mode="HTML")
-        return
 
-    settings = await db.get_settings()
-    maintenance_status = "🔴 ENABLED (Bot Locked)" if settings.get("maintenance_mode", False) else "🟢 DISABLED (Running Smoothly)"
-    current_token_preview = settings.get("voltx_token", "N/A")[:15] + "..."
+    # ---------------------------------------------------------------------------
+    # 👑 /admin COMMAND ENTRY POINT
+    # ---------------------------------------------------------------------------
+    @staticmethod
+    async def admin_command_entry(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        """
+        Processes /admin command and verifies administrative permissions.
+        """
+        user = update.effective_user
+        if not user or user.id not in ADMIN_IDS:
+            logger.warning(f"⚠️ Unauthorized access attempt to /admin by User ID: {user.id if user else 'Unknown'}")
+            if update.message:
+                await update.message.reply_text("❌ <b>Access Denied!</b> You are not authorized to use the Admin Panel.", parse_mode="HTML")
+            return
 
-    admin_caption = (
-        f"<b>👑 MASTER ADMIN CONTROL CENTER 🛠️</b>\n\n"
-        f"<i>Welcome back, Boss! Manage your VoltxSMS gateway and bot settings below.</i> ⚡\n\n"
-        f"🔧 <b>Maintenance Mode:</b> <code>{maintenance_status}</code>\n"
-        f"🔑 <b>Active Voltx Token:</b> <code>{current_token_preview}</code>\n"
-        f"━━━━━━━━━━━━━━━━━━━\n"
-        f"<i>👇 Choose an administrative module to configure:</i>"
-    )
+        text = (
+            "👑 <b>Master Admin Control Center</b>\n\n"
+            "Welcome Administrator! Select a module below to control bot configurations, "
+            "manage user balance, execute mass broadcasts, or toggle feature switches."
+        )
+        markup = kb.admin_panel_keyboard()
 
-    keyboard = InlineKeyboardMarkup(row_width=2)
-    keyboard.add(
-        InlineKeyboardButton("🌍 Manage Countries & Ranges", callback_data="adm_manage_countries"),
-        InlineKeyboardButton("🔑 Update VoltxSMS M-Token", callback_data="adm_update_token")
-    )
-    keyboard.add(
-        InlineKeyboardButton("🛠️ Toggle Maintenance Mode", callback_data="adm_toggle_maintenance"),
-        InlineKeyboardButton("💰 Manage User Balance", callback_data="adm_manage_balance")
-    )
-    keyboard.add(InlineKeyboardButton("❌ Close Admin Panel", callback_data="adm_close"))
+        if update.message:
+            await update.message.reply_text(text, reply_markup=markup, parse_mode="HTML")
+        elif update.callback_query:
+            await update.callback_query.answer()
+            await update.callback_query.edit_message_text(text, reply_markup=markup, parse_mode="HTML")
 
-    if message.chat.type == "private":
-        await message.answer(admin_caption, reply_markup=keyboard, parse_mode="HTML")
-    else:
-        await message.reply(admin_caption, reply_markup=keyboard, parse_mode="HTML")
+    # ---------------------------------------------------------------------------
+    # 🎛️ MAIN ADMIN CALLBACK ROUTER
+    # ---------------------------------------------------------------------------
+    @staticmethod
+    async def admin_callback_router(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        """
+        Routes all incoming admin panel inline button interactions.
+        """
+        query = update.callback_query
+        user = update.effective_user
 
-# ==============================================================================
-# 2. VOLTX TOKEN UPDATER & MAINTENANCE TOGGLE
-# ==============================================================================
-async def adm_toggle_maintenance_callback(query: types.CallbackQuery):
+        if not query or not user or user.id not in ADMIN_IDS:
+            if query:
+                await query.answer("❌ Unauthorized Action!", show_alert=True)
+            return
+
+        await query.answer()
+        data = query.data
+
+        # 1. Navigation Back to Main Admin Panel
+        if data == "nav_admin_panel":
+            text = "👑 <b>Master Admin Control Center</b>\n\nSelect an admin function to proceed:"
+            markup = kb.admin_panel_keyboard()
+            await query.edit_message_text(text, reply_markup=markup, parse_mode="HTML")
+
+        # 2. Close Admin Panel Panel
+        elif data == "admin_close":
+            await query.delete_message()
+
+        # 3. System Toggles Submenu (ON/OFF Switches)
+        elif data == "admin_system_toggles":
+            toggles = {
+                "FORCE_JOIN": bool(int(db.get_setting("toggle_force_join", "1"))),
+                "SOUND_EFFECTS": bool(int(db.get_setting("toggle_sound_effects", "1"))),
+                "MAINTENANCE_MODE": bool(int(db.get_setting("toggle_maintenance", "0"))),
+                "FREE_NUMBERS": bool(int(db.get_setting("toggle_free_numbers", "1"))),
+                "WITHDRAWALS": bool(int(db.get_setting("toggle_withdrawals", "1")))
+            }
+            text = "⚙️ <b>System Feature Toggles (ON / OFF)</b>\n\nClick any toggle button to switch its global operational state:"
+            markup = kb.admin_toggles_keyboard(toggles)
+            await query.edit_message_text(text, reply_markup=markup, parse_mode="HTML")
+
+        # 4. Handle System Toggle Switch Actions
+        elif data.startswith("toggle_switch_"):
+            key = data.replace("toggle_switch_", "").lower()
+            current_val = db.get_setting(f"toggle_{key}", "1")
+            new_val = "0" if current_val == "1" else "1"
+            db.set_setting(f"toggle_{key}", new_val)
+
+            # Re-render updated toggles menu
+            toggles = {
+                "FORCE_JOIN": bool(int(db.get_setting("toggle_force_join", "1"))),
+                "SOUND_EFFECTS": bool(int(db.get_setting("toggle_sound_effects", "1"))),
+                "MAINTENANCE_MODE": bool(int(db.get_setting("toggle_maintenance", "0"))),
+                "FREE_NUMBERS": bool(int(db.get_setting("toggle_free_numbers", "1"))),
+                "WITHDRAWALS": bool(int(db.get_setting("toggle_withdrawals", "1")))
+            }
+            markup = kb.admin_toggles_keyboard(toggles)
+            await query.edit_message_text(
+                "⚙️ <b>System Feature Toggles (ON / OFF)</b>\n\nStatus updated successfully!",
+                reply_markup=markup,
+                parse_mode="HTML"
+            )
+
+        # 5. User Balance Management Setup
+        elif data == "admin_manage_balance":
+            ADMIN_STATES[user.id] = {"action": "AWAIT_USER_ID_FOR_BAL"}
+            text = (
+                "👤 <b>User Balance Management</b>\n\n"
+                "Please send the target <b>User Telegram ID</b> (e.g. <code>5124171378</code>):"
+            )
+            await query.edit_message_text(text, reply_markup=kb.back_button("nav_admin_panel"), parse_mode="HTML")
+
+        # 6. Mass Broadcast Setup
+        elif data == "admin_broadcast":
+            ADMIN_STATES[user.id] = {"action": "AWAIT_BROADCAST_MSG"}
+            text = (
+                "📢 <b>Mass Broadcast Engine</b>\n\n"
+                "Send the message (Text, Photos, HTML formatting allowed) that you want to send to all bot users:"
+            )
+            await query.edit_message_text(text, reply_markup=kb.back_button("nav_admin_panel"), parse_mode="HTML")
+
+        # 7. Update Links Setup
+        elif data == "admin_update_links":
+            ADMIN_STATES[user.id] = {"action": "AWAIT_SUPPORT_BOT_USERNAME"}
+            text = (
+                "🔗 <b>Update System Links</b>\n\n"
+                "Send the new Support Bot Username (e.g. <code>@Infinity_X_Support_Bot</code>):"
+            )
+            await query.edit_message_text(text, reply_markup=kb.back_button("nav_admin_panel"), parse_mode="HTML")
+
+        # 8. Country Rates & Ranges Management Submenu
+        elif data == "admin_country_mgmt":
+            text = (
+                "🌍 <b>Country Rates & Range Management</b>\n\n"
+                "Select an action to modify country BDT reward rates or add range prefixes:"
+            )
+            buttons = [
+                [InlineKeyboardButton("✏️ Change Country Rate", callback_data="admin_set_rate")],
+                [InlineKeyboardButton("➕ Add Range Prefix", callback_data="admin_add_range")],
+                [InlineKeyboardButton("🔙 Back to Admin Panel", callback_data="nav_admin_panel")]
+            ]
+            await query.edit_message_text(text, reply_markup=InlineKeyboardMarkup(buttons), parse_mode="HTML")
+
+        # 9. Handle Balance Action Execution Buttons
+        elif data.startswith("bal_add_"):
+            target_id = int(data.replace("bal_add_", ""))
+            ADMIN_STATES[user.id] = {"action": "AWAIT_BAL_ADD_AMOUNT", "target_user_id": target_id}
+            await query.edit_message_text(
+                f"➕ Enter the amount (BDT ৳) to <b>ADD</b> to User ID <code>{target_id}</code>:",
+                reply_markup=kb.back_button("nav_admin_panel"),
+                parse_mode="HTML"
+            )
+
+        elif data.startswith("bal_cut_"):
+            target_id = int(data.replace("bal_cut_", ""))
+            ADMIN_STATES[user.id] = {"action": "AWAIT_BAL_CUT_AMOUNT", "target_user_id": target_id}
+            await query.edit_message_text(
+                f"➖ Enter the amount (BDT ৳) to <b>CUT</b> from User ID <code>{target_id}</code>:",
+                reply_markup=kb.back_button("nav_admin_panel"),
+                parse_mode="HTML"
+            )
+
+    # ---------------------------------------------------------------------------
+    # 📝 ADMIN TEXT INPUT PROCESSOR
+    # ---------------------------------------------------------------------------
+    @staticmethod
+    async def process_admin_input(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        """
+        Processes multi-step input text sent by administrators (e.g., amounts, broadcasts, IDs).
+        """
+        user = update.effective_user
+        if not user or user.id not in ADMIN_IDS or not update.message or not update.message.text:
+            return
+
+        state = ADMIN_STATES.get(user.id)
+        if not state:
+            return  # Not expecting input from this admin
+
+        action = state.get("action")
+        input_text = update.message.text.strip()
+
+        # Step A: Process Target User ID for Balance Management
+        if action == "AWAIT_USER_ID_FOR_BAL":
+            if not input_text.isdigit():
+                await update.message.reply_text("❌ Invalid User ID! Please send numbers only.")
+                return
+
+            target_user_id = int(input_text)
+            ADMIN_STATES[user.id] = {"action": "NONE"}
+            
+            text = f"👤 <b>Selected Target User:</b> <code>{target_user_id}</code>\n\nChoose balance action:"
+            markup = kb.admin_balance_action_keyboard(target_user_id)
+            await update.message.reply_text(text, reply_markup=markup, parse_mode="HTML")
+
+        # Step B: Process Balance Addition
+        elif action == "AWAIT_BAL_ADD_AMOUNT":
+            target_id = state.get("target_user_id")
+            try:
+                amount = float(input_text)
+                new_bal = db.update_user_balance(target_id, amount, operation="ADD")
+                ADMIN_STATES[user.id] = {"action": "NONE"}
+                
+                await update.message.reply_text(
+                    f"✅ <b>Balance Added Successfully!</b>\n\n"
+                    f"👤 <b>User ID:</b> <code>{target_id}</code>\n"
+                    f"➕ <b>Added:</b> ৳ <code>{amount:.3f}</code>\n"
+                    f"💰 <b>New Total Balance:</b> ৳ <code>{new_bal:.3f}</code>",
+                    parse_mode="HTML"
+                )
+            except ValueError:
+                await update.message.reply_text("❌ Invalid amount format! Send numbers (e.g. 5.50).")
+
+        # Step C: Process Balance Cut
+        elif action == "AWAIT_BAL_CUT_AMOUNT":
+            target_id = state.get("target_user_id")
+            try:
+                amount = float(input_text)
+                new_bal = db.update_user_balance(target_id, amount, operation="CUT")
+                ADMIN_STATES[user.id] = {"action": "NONE"}
+                
+                await update.message.reply_text(
+                    f"✅ <b>Balance Cut Successfully!</b>\n\n"
+                    f"👤 <b>User ID:</b> <code>{target_id}</code>\n"
+                    f"➖ <b>Deducted:</b> ৳ <code>{amount:.3f}</code>\n"
+                    f"💰 <b>New Total Balance:</b> ৳ <code>{new_bal:.3f}</code>",
+                    parse_mode="HTML"
+                )
+            except ValueError:
+                await update.message.reply_text("❌ Invalid amount format! Send numbers (e.g. 2.00).")
+
+        # Step D: Execute Mass Broadcast
+        elif action == "AWAIT_BROADCAST_MSG":
+            ADMIN_STATES[user.id] = {"action": "NONE"}
+            user_ids = db.get_all_user_ids()
+            
+            await update.message.reply_text(f"🚀 Starting Mass Broadcast to <b>{len(user_ids)}</b> registered users...", parse_mode="HTML")
+            
+            success_count = 0
+            fail_count = 0
+
+            for uid in user_ids:
+                try:
+                    await context.bot.send_message(chat_id=uid, text=input_text, parse_mode="HTML")
+                    success_count += 1
+                except Exception:
+                    fail_count += 1
+
+            await update.message.reply_text(
+                f"🎉 <b>Broadcast Execution Completed!</b>\n\n"
+                f"✅ <b>Success:</b> {success_count}\n"
+                f"❌ <b>Failed/Blocked:</b> {fail_count}",
+                parse_mode="HTML"
+            )
+
+        # Step E: Update Support Bot Handle
+        elif action == "AWAIT_SUPPORT_BOT_USERNAME":
+            new_handle = input_text if input_text.startswith("@") else f"@{input_text}"
+            db.set_setting("support_bot_username", new_handle)
+            ADMIN_STATES[user.id] = {"action": "NONE"}
+            
+            await update.message.reply_text(
+                f"✅ <b>Support Bot Updated!</b>\n\nNew Handle: <code>{new_handle}</code>",
+                parse_mode="HTML"
+            )
+
+def register_admin_handlers(application) -> None:
     """
-    Toggles global maintenance mode on/off instantly.
+    Registers admin panel command, callback, and input handlers into Application dispatcher.
     """
-    if query.from_user.id not in ADMIN_IDS:
-        await query.answer("❌ Unauthorized!", show_alert=True)
-        return
-
-    settings = await db.get_settings()
-    current_mode = settings.get("maintenance_mode", False)
-    new_mode = not current_mode
-
-    await db.update_setting("maintenance_mode", new_mode)
-    status_text = "🔴 ENABLED" if new_mode else "🟢 DISABLED"
-
-    await query.answer(f"Maintenance mode is now {status_text}!", show_alert=True)
-    await cmd_admin_panel(query.message)
-
-async def adm_update_token_prompt(query: types.CallbackQuery):
-    """
-    Prompts admin to send the new VoltxSMS M-Token.
-    """
-    if query.from_user.id not in ADMIN_IDS:
-        await query.answer("❌ Unauthorized!", show_alert=True)
-        return
-
-    text = (
-        "<b>🔑 UPDATE VOLTXSMS M-TOKEN ⚙️</b>\n\n"
-        "<i>Please send the new VoltxSMS Bearer Token as a text reply to this message. It will update instantly across the system!</i> 🚀"
-    )
-    await query.message.edit_text(text, reply_markup=InlineKeyboardMarkup().add(InlineKeyboardButton("« Back to Admin Panel", callback_data="adm_back")), parse_mode="HTML")
-    await query.answer()
-
-async def handle_admin_token_update(message: types.Message):
-    """
-    Saves the new VoltxSMS token to MongoDB database.
-    """
-    if message.from_user.id not in ADMIN_IDS:
-        return
-
-    new_token = message.text.strip()
-    if len(new_token) > 20:
-        await db.update_setting("voltx_token", new_token)
-        await message.reply("<b>✅ VoltxSMS M-Token Updated Successfully!</b> 🚀\n\n<i>All subsequent API requests will use the new token.</i>", parse_mode="HTML")
-    else:
-        await message.reply("<b>❌ Invalid Token Format!</b> <i>Please provide a valid token string.</i>", parse_mode="HTML")
-
-# ==============================================================================
-# 3. COUNTRY & 10-RANGE MANAGEMENT SYSTEM
-# ==============================================================================
-async def adm_manage_countries_callback(query: types.CallbackQuery):
-    """
-    Displays list of configured countries and options to add ranges.
-    """
-    if query.from_user.id not in ADMIN_IDS:
-        await query.answer("❌ Unauthorized!", show_alert=True)
-        return
-
-    countries = await db.get_all_countries()
-    text = (
-        f"<b>🌍 COUNTRY & 10-RANGE MANAGEMENT 🌐</b>\n\n"
-        f"<i>Currently Configured Countries: <b>{len(countries)}</b></i>\n\n"
-        f"<i>👇 Send command to add/update country or ranges in format:</i>\n"
-        f"<code>/addcountry [Name] [Code] [Flag]</code>\n"
-        f"<i>Example:</i> <code>/addcountry Bangladesh BD 🇧🇩</code>\n\n"
-        f"<i>👇 To set up to 10 ranges for a country, use:</i>\n"
-        f"<code>/setranges [Code] [range1,range2,range3...]</code>"
-    )
-
-    keyboard = InlineKeyboardMarkup(row_width=1)
-    keyboard.add(InlineKeyboardButton("« Back to Admin Panel", callback_data="adm_back"))
-
-    await query.message.edit_text(text, reply_markup=keyboard, parse_mode="HTML")
-    await query.answer()
-
-async def cmd_add_country(message: types.Message):
-    """
-    Command handler to add a new country: /addcountry Bangladesh BD 🇧🇩
-    """
-    if message.from_user.id not in ADMIN_IDS:
-        return
-
-    args = message.text.split(maxsplit=3)
-    if len(args) < 4:
-        await message.reply("<b>❌ Incorrect Format!</b>\nUse: <code>/addcountry [Name] [Code] [Flag]</code>", parse_mode="HTML")
-        return
-
-    _, name, code, flag = args
-    await db.add_country(name, code, flag)
-    await message.reply(f"<b>✅ Country Added Successfully!</b>\n\n🌍 {name} ({code.upper()}) {flag} 🚀", parse_mode="HTML")
-
-async def cmd_set_ranges(message: types.Message):
-    """
-    Command handler to set 10 ranges for a country: /setranges BD range1,range2,range3
-    """
-    if message.from_user.id not in ADMIN_IDS:
-        return
-
-    args = message.text.split(maxsplit=2)
-    if len(args) < 3:
-        await message.reply("<b>❌ Incorrect Format!</b>\nUse: <code>/setranges [CountryCode] [range1,range2,range3]</code>", parse_mode="HTML")
-        return
-
-    _, country_code, ranges_str = args
-    ranges_list = [r.strip() for r in ranges_str.split(",") if r.strip()][:MAX_RANGES_PER_COUNTRY]
-    
-    await db.set_country_ranges(country_code, ranges_list)
-    await message.reply(
-        f"<b>✅ Ranges Updated Successfully!</b>\n\n"
-        f"🌐 Country: <b>{country_code.upper()}</b>\n"
-        f"🔢 Total Ranges Set: <b>{len(ranges_list)}/{MAX_RANGES_PER_COUNTRY}</b> 🚀\n"
-        f"📋 Ranges: <code>{ranges_list}</code>",
-        parse_mode="HTML"
-    )
-
-# ==============================================================================
-# 4. USER BALANCE MANAGEMENT (ADD / DEDUCT)
-# ==============================================================================
-async def adm_manage_balance_prompt(query: types.CallbackQuery):
-    """
-    Instructions for managing user balances.
-    """
-    if query.from_user.id not in ADMIN_IDS:
-        await query.answer("❌ Unauthorized!", show_alert=True)
-        return
-
-    text = (
-        f"<b>💰 USER BALANCE MANAGEMENT 💳</b>\n\n"
-        f"<i>To add or deduct funds from any user, use the following commands in chat:</i>\n\n"
-        f"• <b>Add Balance:</b> <code>/addbal [UserID] [AmountUSD]</code>\n"
-        f"  <i>Example:</i> <code>/addbal 5124171378 5.00</code>\n\n"
-        f"• <b>Deduct Balance:</b> <code>/subbal [UserID] [AmountUSD]</code>\n"
-        f"  <i>Example:</i> <code>/subbal 5124171378 1.50</code> ⚡"
-    )
-    keyboard = InlineKeyboardMarkup().add(InlineKeyboardButton("« Back to Admin Panel", callback_data="adm_back"))
-    await query.message.edit_text(text, reply_markup=keyboard, parse_mode="HTML")
-    await query.answer()
-
-async def cmd_add_balance(message: types.Message):
-    """
-    Command to add balance to user: /addbal [user_id] [amount]
-    """
-    if message.from_user.id not in ADMIN_IDS:
-        return
-
-    args = message.text.split()
-    if len(args) < 3:
-        await message.reply("<b>❌ Usage:</b> <code>/addbal [user_id] [amount]</code>", parse_mode="HTML")
-        return
-
-    try:
-        target_user_id = int(args[1])
-        amount = float(args[2])
-    except ValueError:
-        await message.reply("<b>❌ Invalid User ID or Amount!</b>", parse_mode="HTML")
-        return
-
-    user = await db.get_user(target_user_id)
-    if not user:
-        await message.reply("<b>❌ User not found in database!</b>", parse_mode="HTML")
-        return
-
-    await db.update_user_balance(target_user_id, amount, operation="add")
-    await message.reply(f"<b>✅ Balance Added Successfully!</b>\n\n👤 User: <code>{target_user_id}</code>\n💵 Credited: <b>+${amount:.2f} USD</b> 🚀", parse_mode="HTML")
-
-async def cmd_sub_balance(message: types.Message):
-    """
-    Command to deduct balance from user: /subbal [user_id] [amount]
-    """
-    if message.from_user.id not in ADMIN_IDS:
-        return
-
-    args = message.text.split()
-    if len(args) < 3:
-        await message.reply("<b>❌ Usage:</b> <code>/subbal [user_id] [amount]</code>", parse_mode="HTML")
-        return
-
-    try:
-        target_user_id = int(args[1])
-        amount = float(args[2])
-    except ValueError:
-        await message.reply("<b>❌ Invalid User ID or Amount!</b>", parse_mode="HTML")
-        return
-
-    success = await db.update_user_balance(target_user_id, amount, operation="deduct")
-    if success:
-        await message.reply(f"<b>✅ Balance Deducted Successfully!</b>\n\n👤 User: <code>{target_user_id}</code>\n💸 Deducted: <b>-${amount:.2f} USD</b> ⚡", parse_mode="HTML")
-    else:
-        await message.reply("<b>❌ Deduction Failed!</b> <i>User has insufficient balance or does not exist.</i>", parse_mode="HTML")
-
-# ==============================================================================
-# HANDLER REGISTRATION FUNCTION
-# ==============================================================================
-def register_admin_handlers(dp: Dispatcher):
-    dp.register_message_handler(cmd_admin_panel, commands=["admin", "panel"])
-    
-    dp.register_callback_query_handler(adm_toggle_maintenance_callback, lambda c: c.data == "adm_toggle_maintenance")
-    dp.register_callback_query_handler(adm_update_token_prompt, lambda c: c.data == "adm_update_token")
-    dp.register_callback_query_handler(adm_manage_countries_callback, lambda c: c.data == "adm_manage_countries")
-    dp.register_callback_query_handler(adm_manage_balance_prompt, lambda c: c.data == "adm_manage_balance")
-    dp.register_callback_query_handler(cmd_admin_panel, lambda c: c.data == "adm_back")
-    dp.register_callback_query_handler(lambda q: q.message.delete() or True, lambda c: c.data == "adm_close")
-    
-    dp.register_message_handler(handle_admin_token_update, lambda m: len(m.text.strip()) > 30 and m.from_user.id in ADMIN_IDS and not m.text.startswith("/"))
-    
-    dp.register_message_handler(cmd_add_country, commands=["addcountry"])
-    dp.register_message_handler(cmd_set_ranges, commands=["setranges"])
-    dp.register_message_handler(cmd_add_balance, commands=["addbal"])
-    dp.register_message_handler(cmd_sub_balance, commands=["subbal"])
-  
+    application.add_handler(CommandHandler("admin", AdminPanelHandler.admin_command_entry))
+    application.add_handler(CallbackQueryHandler(AdminPanelHandler.admin_callback_router, pattern="^(admin_|nav_admin_panel|toggle_switch_|bal_)"))
+    application.add_handler(MessageHandler(filters.TEXT & (~filters.COMMAND), AdminPanelHandler.process_admin_input))
+        
