@@ -20,7 +20,8 @@ from config import (
     BOT_TOKEN,
     ADMIN_IDS,
     DEFAULT_FORCE_JOIN_CHANNELS,
-    SYSTEM_TOGGLES
+    SYSTEM_TOGGLES,
+    DEFAULT_SUPPORT_BOT
 )
 from database import db
 from keyboards import kb
@@ -47,12 +48,15 @@ async def middleware_check(update: Update, context: ContextTypes.DEFAULT_TYPE) -
     if not user:
         return True
 
-    # 1. Register User in Database if Not Exists
-    db.register_or_get_user(
-    user_id=user.id,
-    username=user.username,
-    first_name=user.first_name
-)
+    # 1. Register User in Database (Safely without extra arguments)
+    try:
+        db.register_or_get_user(
+            user_id=user.id,
+            username=user.username,
+            first_name=user.first_name
+        )
+    except Exception as e:
+        logger.error(f"❌ Database registration error: {e}")
 
     # Allow Admins to Bypass Force Join Checks
     if user.id in ADMIN_IDS:
@@ -136,25 +140,16 @@ async def force_join_verify_callback(update: Update, context: ContextTypes.DEFAU
             parse_mode="HTML"
         )
 
-async def handle_ping(request):
-    return web.Response(text="Bot is Alive!")
-
-async def start_dummy_server():
-    app = web.Application()
-    app.router.add_get('/', handle_ping)
-    runner = web.AppRunner(app)
-    await runner.setup()
-    port = int(os.getenv("PORT", 8080))
-    site = web.TCPSite(runner, "0.0.0.0", port)
-    await site.start()
-    
 # =============================================================================
 # 📱 USER REPLY KEYBOARD TEXT ROUTER
 # =============================================================================
 async def user_menu_text_router(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """
-    Routes main menu reply keyboard text inputs (e.g., Get Number, My Account, 2FA).
+    Routes main menu reply keyboard text inputs (e.g., Get Number, USA Name, My Account, 2FA).
     """
+    if not update.message or not update.message.text:
+        return
+
     if not await middleware_check(update, context):
         return
 
@@ -163,51 +158,64 @@ async def user_menu_text_router(update: Update, context: ContextTypes.DEFAULT_TY
     if not user:
         return
 
-    # 1. Get Virtual Number Selection
-    if text in ("📱 Get Number", "🇺🇸 USA Number"):
+    # 🔑 A. Admin Input Interceptor (API Key Update)
+    if context.user_data.get("awaiting_api_key"):
+        if user.id in ADMIN_IDS:
+            new_key = text
+            db.set_setting("voltx_api_key", new_key)
+            context.user_data["awaiting_api_key"] = False
+            await update.message.reply_text(
+                f"✅ <b>VoltxSMS API Key updated successfully!</b>\n\n🔑 <b>New Token:</b> <code>{new_key}</code>",
+                parse_mode="HTML"
+            )
+            return
+
+    # 1. Get Virtual Number Selection / USA Name / USA Number
+    if text in ("📱 Get Number", "🇺🇸 USA Name", "🇺🇸 USA Number"):
         countries = db.get_active_countries()
         markup = kb.country_selection_keyboard(countries)
         await update.message.reply_text(
-            "🌐 <b>Select Available Country:</b>\n Choose a country to get instant numbers:",
+            "🌐 <b>Select Available Country:</b>\nChoose a country to get instant numbers:",
             reply_markup=markup,
             parse_mode="HTML"
         )
 
-    # 2. User Account Info
+    # 2. User Profile / Account Details
     elif text == "👤 My Account":
-        user_data = db.get_or_create_user(user.id, user.username, user.full_name)
-        balance = user_data.get("balance", 0.0)
+        user_data = db.register_or_get_user(user.id, user.username, user.first_name)
+        balance = user_data.get("balance", 0.0) if user_data else 0.0
+        total_orders = user_data.get("total_orders", 0) if user_data else 0
         
         acc_text = (
             "👤 <b>User Profile Details</b>\n\n"
             f"🆔 <b>User ID:</b> <code>{user.id}</code>\n"
             f"👤 <b>Name:</b> {user.full_name}\n"
             f"💰 <b>Current Balance:</b> ৳ <code>{balance:.3f}</code> BDT\n"
-            f"📱 <b>Total Orders:</b> {user_data.get('total_orders', 0)}"
+            f"📱 <b>Total Orders:</b> {total_orders}"
         )
         await update.message.reply_text(acc_text, parse_mode="HTML")
 
-    # 3. Withdrawal Option
+    # 3. Withdrawal Requests
     elif text == "💰 Withdrawal":
         withdraw_enabled = bool(int(db.get_setting("toggle_withdrawals", "1")))
         if not withdraw_enabled:
             await update.message.reply_text("🔴 <b>Withdrawals are currently disabled by Admin!</b>", parse_mode="HTML")
             return
 
-        user_data = db.get_or_create_user(user.id, user.username, user.full_name)
-        balance = user_data.get("balance", 0.0)
+        user_data = db.register_or_get_user(user.id, user.username, user.first_name)
+        balance = user_data.get("balance", 0.0) if user_data else 0.0
         
         text_out = (
             "💰 <b>Balance Withdrawal Request</b>\n\n"
             f"Your Balance: ৳ <code>{balance:.3f}</code> BDT\n"
-            "Minimum payout threshold: ৳ 50.00 BDT.\n"
+            "Minimum payout threshold: ৳ 50.00 BDT.\n\n"
             "Contact Admin / Support to process manual withdrawals."
         )
         await update.message.reply_text(text_out, reply_markup=kb.support_keyboard(), parse_mode="HTML")
 
-    # 4. 2FA Fast Code Generator
+    # 4. 2FA Dynamic Fast Code Generator
     elif text == "🛡️ 2FA":
-        totp_dummy = "849201"  # Dynamic TOTP Engine placeholder
+        totp_dummy = "849201"  # TOTP Dynamic Placeholder
         token_dummy = f"totp_{user.id}"
         
         session = two_fa_engine.create_2fa_session(user.id, token_dummy, totp_dummy)
@@ -226,7 +234,7 @@ async def user_menu_text_router(update: Update, context: ContextTypes.DEFAULT_TY
             context=context
         )
 
-    # 5. Support & Links
+    # 5. Support & Channels
     elif text == "☎️ Support":
         support_bot = db.get_setting("support_bot_username", DEFAULT_SUPPORT_BOT)
         markup = kb.support_keyboard(support_bot=support_bot)
@@ -287,7 +295,7 @@ async def universal_callback_router(update: Update, context: ContextTypes.DEFAUL
             
             res = await voltx_api.get_number(country_code, service_key)
             
-            if res["success"]:
+            if res.get("success"):
                 order_id = res["order_id"]
                 phone_num = res["phone_number"]
                 
@@ -330,7 +338,7 @@ async def universal_callback_router(update: Update, context: ContextTypes.DEFAUL
 # 🎯 DUMMY WEB SERVER FOR RENDER PORT SCANNING
 # =============================================================================
 async def handle_ping(request):
-    return web.Response(text="Bot is Alive!")
+    return web.Response(text="Bot is Alive & Operational!")
 
 async def start_dummy_server():
     app_web = web.Application()
@@ -340,6 +348,7 @@ async def start_dummy_server():
     port = int(os.getenv("PORT", 8080))
     site = web.TCPSite(runner, "0.0.0.0", port)
     await site.start()
+    logger.info(f"🌐 Dummy web server bound to port {port}")
 
 # =============================================================================
 # 🎯 MAIN INITIALIZATION & DISPATCHER BOOTSTRAP
@@ -348,7 +357,7 @@ def main() -> None:
     """
     Boots up Telegram Application instance, attaches handlers, and starts Long Polling.
     """
-    logger.info("🚀 Starting Master Infinity X Telegram Number Bot...")
+    logger.info("🚀 Starting Master Infinity X Telegram Number Bot Engine...")
 
     if not BOT_TOKEN:
         logger.critical("❌ BOT_TOKEN is missing in config.py! Aborting startup.")
@@ -356,6 +365,12 @@ def main() -> None:
 
     # Build Telegram Bot Application
     app = ApplicationBuilder().token(BOT_TOKEN).build()
+
+    # Attach Web Server on Startup for Render compatibility
+    async def post_init(application):
+        await start_dummy_server()
+
+    app.post_init = post_init
 
     # 1. Register Admin Module Handlers
     register_admin_handlers(app)
@@ -367,15 +382,8 @@ def main() -> None:
     app.add_handler(CallbackQueryHandler(force_join_verify_callback, pattern="^check_force_join$"))
     app.add_handler(CallbackQueryHandler(universal_callback_router))
 
-    # 4. Register Menu Text Filter Router
+    # 4. Register Menu Text Filter Router (Must be at the very end of MessageHandlers)
     app.add_handler(MessageHandler(filters.TEXT & (~filters.COMMAND), user_menu_text_router))
-
-    # 🟢 🟢 🟢 ঠিক এই জায়গায় ৩টি লাইন বসাবে 🟢 🟢 🟢
-    async def post_init(application):
-        await start_dummy_server()
-
-    app.post_init = post_init
-    # -----------------------------------------------
 
     # Boot Polling
     logger.info("🟢 Bot is active and listening for updates...")
@@ -383,4 +391,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-        
