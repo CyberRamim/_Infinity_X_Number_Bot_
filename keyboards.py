@@ -32,7 +32,7 @@ class Keyboards:
         keyboard = [
             [
                 KeyboardButton("📱 Get Number"),
-                KeyboardButton("🇺🇸 USA Number")
+                KeyboardButton("🇺🇸 USA Name")
             ],
             [
                 KeyboardButton("👤 My Account"),
