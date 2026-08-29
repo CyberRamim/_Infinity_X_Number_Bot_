@@ -136,6 +136,18 @@ async def force_join_verify_callback(update: Update, context: ContextTypes.DEFAU
             parse_mode="HTML"
         )
 
+async def handle_ping(request):
+    return web.Response(text="Bot is Alive!")
+
+async def start_dummy_server():
+    app = web.Application()
+    app.router.add_get('/', handle_ping)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    port = int(os.getenv("PORT", 8080))
+    site = web.TCPSite(runner, "0.0.0.0", port)
+    await site.start()
+    
 # =============================================================================
 # 📱 USER REPLY KEYBOARD TEXT ROUTER
 # =============================================================================
@@ -315,6 +327,21 @@ async def universal_callback_router(update: Update, context: ContextTypes.DEFAUL
                 )
 
 # =============================================================================
+# 🎯 DUMMY WEB SERVER FOR RENDER PORT SCANNING
+# =============================================================================
+async def handle_ping(request):
+    return web.Response(text="Bot is Alive!")
+
+async def start_dummy_server():
+    app_web = web.Application()
+    app_web.router.add_get('/', handle_ping)
+    runner = web.AppRunner(app_web)
+    await runner.setup()
+    port = int(os.getenv("PORT", 8080))
+    site = web.TCPSite(runner, "0.0.0.0", port)
+    await site.start()
+
+# =============================================================================
 # 🎯 MAIN INITIALIZATION & DISPATCHER BOOTSTRAP
 # =============================================================================
 def main() -> None:
@@ -342,6 +369,13 @@ def main() -> None:
 
     # 4. Register Menu Text Filter Router
     app.add_handler(MessageHandler(filters.TEXT & (~filters.COMMAND), user_menu_text_router))
+
+    # 🟢 🟢 🟢 ঠিক এই জায়গায় ৩টি লাইন বসাবে 🟢 🟢 🟢
+    async def post_init(application):
+        await start_dummy_server()
+
+    app.post_init = post_init
+    # -----------------------------------------------
 
     # Boot Polling
     logger.info("🟢 Bot is active and listening for updates...")
