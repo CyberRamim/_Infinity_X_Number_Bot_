@@ -25,6 +25,7 @@ class Config:
     DEFAULT_SUPPORT_BOT: str = os.getenv("SUPPORT_BOT", "@Infinity_X_Support_Bot")
     DEFAULT_OTP_GROUP_LINK: str = os.getenv("OTP_GROUP_LINK", "https://t.me/your_otp_group")
     DEFAULT_MAIN_CHANNEL: str = os.getenv("MAIN_CHANNEL", "https://t.me/your_main_channel")
+    DEFAULT_FORCE_JOIN_CHANNEL: str = os.getenv("FORCE_JOIN_CHANNEL", "https://t.me/your_main_channel")
 
     # ==========================================
     # DATABASE & STORAGE SETTINGS
@@ -116,7 +117,7 @@ class Config:
     )
 
 # =====================================================================
-# GLOBAL DIRECT EXPORTS FOR STRICT IMPORTS (PREVENTS IMPORTERROR ON RENDER)
+# GLOBAL DIRECT EXPORTS (PREVENTS ALL IMPORTERRORS ON RENDER)
 # =====================================================================
 BOT_TOKEN = Config.BOT_TOKEN
 API_ID = Config.API_ID
@@ -127,6 +128,7 @@ DB_NAME = Config.DB_NAME
 DEFAULT_SUPPORT_BOT = Config.DEFAULT_SUPPORT_BOT
 DEFAULT_OTP_GROUP_LINK = Config.DEFAULT_OTP_GROUP_LINK
 DEFAULT_MAIN_CHANNEL = Config.DEFAULT_MAIN_CHANNEL
+DEFAULT_FORCE_JOIN_CHANNEL = Config.DEFAULT_FORCE_JOIN_CHANNEL
 VOLTXSMS_M_TOKEN = Config.VOLTXSMS_M_TOKEN
 DEFAULT_VOLTX_TOKEN = Config.DEFAULT_VOLTX_TOKEN
 VOLTXSMS_BASE_URL = Config.VOLTXSMS_BASE_URL
