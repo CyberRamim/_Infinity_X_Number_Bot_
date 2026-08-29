@@ -44,6 +44,7 @@ class Config:
     
     # Reward Paid to User per Successful OTP Received (in BDT ৳)
     DEFAULT_USER_OTP_REWARD: float = 0.200
+    DEFAULT_JOINING_BONUS: float = 0.000
     
     # Minimum Withdrawal Threshold (in BDT ৳)
     MIN_WITHDRAWAL_AMOUNT: float = 40.000
@@ -52,7 +53,7 @@ class Config:
     # 2FA / TOTP GENERATOR SETTINGS
     # ==========================================
     DEFAULT_2FA_EXPIRY_SECONDS: int = 30
-    COUNTDOWN_INTERVAL_SECONDS: int = 5  # Step timer reduction (30s -> 25s -> 20s...)
+    COUNTDOWN_INTERVAL_SECONDS: int = 5
 
     # ==========================================
     # AUDIO & SOUND NOTIFICATION SETTINGS
@@ -66,15 +67,15 @@ class Config:
     # DEFAULT SYSTEM FEATURE TOGGLES (ON/OFF)
     # ==========================================
     SYSTEM_TOGGLES: Dict[str, bool] = {
-        "FORCE_JOIN": True,             # Require mandatory channel join
-        "SOUND_EFFECTS": True,          # Play audio on events
-        "MAINTENANCE_MODE": False,      # Global bot maintenance state
-        "FREE_NUMBERS_ACTIVE": True,    # Allow users to fetch numbers
-        "WITHDRAWALS_ACTIVE": True,     # Enable user payout requests
-        "AUTO_REFUND_TIMEOUT": True     # Cancel numbers automatically after timeout
+        "FORCE_JOIN": True,
+        "SOUND_EFFECTS": True,
+        "MAINTENANCE_MODE": False,
+        "FREE_NUMBERS_ACTIVE": True,
+        "WITHDRAWALS_ACTIVE": True,
+        "AUTO_REFUND_TIMEOUT": True
     }
 
-    OTP_WAIT_TIMEOUT: int = 300  # 5 minutes
+    OTP_WAIT_TIMEOUT: int = 300
 
     # ==========================================
     # DEFAULT COUNTRY & SERVICES DATA
@@ -97,13 +98,9 @@ class Config:
     ]
 
     # ==========================================
-    # UI TEXT & ANIMATION TEMPLATES
+    # UI TEXT TEMPLATES
     # ==========================================
-    WELCOME_TEXT_TEMPLATE: str = (
-        "👋 Welcome {user_name}!\n\n"
-        "Use the menu below to get started:"
-    )
-
+    WELCOME_TEXT_TEMPLATE: str = "👋 Welcome {user_name}!\n\nUse the menu below to get started:"
     ACCOUNT_TEXT_TEMPLATE: str = (
         "👤 <b>My Account</b>\n\n"
         "🆔 <b>User ID:</b> <code>{user_id}</code>\n"
@@ -115,24 +112,8 @@ class Config:
         "<i>Earn money by receiving OTPs from your reserved numbers!</i>"
     )
 
-    OTP_CARD_TEMPLATE: str = (
-        "<b>{service_name}</b> | {flag} <b>{country_name}</b>\n\n"
-        "📞 <code>{phone_number}</code>\n"
-        "🔑 <b>OTP Code:</b> <code>{otp_code}</code>\n"
-        "💰 <b>Earned:</b> +৳{reward_amount:.3f}\n"
-        "💵 <b>Total Balance:</b> ৳{new_balance:.3f}"
-    )
-
-    OTP_GROUP_FORWARD_TEMPLATE: str = (
-        "✨ <b>NEW OTP RECEIVED!</b>\n\n"
-        "{icon} <b>Service:</b> {service_name}\n"
-        "{flag} <b>Country:</b> {country_name}\n"
-        "📱 <b>Number:</b> <code>{masked_number}</code>\n"
-        "🔑 <b>OTP:</b> <code>{otp_code}</code>"
-    )
-
 # =====================================================================
-# GLOBAL DIRECT EXPORTS FOR STRICT IMPORTS (PREVENTS IMPORTERROR ON RENDER)
+# GLOBAL DIRECT EXPORTS FOR STRICT IMPORTS
 # =====================================================================
 BOT_TOKEN = Config.BOT_TOKEN
 API_ID = Config.API_ID
@@ -148,6 +129,7 @@ VOLTXSMS_GET_NUM_URL = Config.VOLTXSMS_GET_NUM_URL
 VOLTXSMS_GET_OTP_URL = Config.VOLTXSMS_GET_OTP_URL
 VOLTXSMS_CANCEL_URL = Config.VOLTXSMS_CANCEL_URL
 DEFAULT_USER_OTP_REWARD = Config.DEFAULT_USER_OTP_REWARD
+DEFAULT_JOINING_BONUS = Config.DEFAULT_JOINING_BONUS
 MIN_WITHDRAWAL_AMOUNT = Config.MIN_WITHDRAWAL_AMOUNT
 DEFAULT_2FA_EXPIRY_SECONDS = Config.DEFAULT_2FA_EXPIRY_SECONDS
 COUNTDOWN_INTERVAL_SECONDS = Config.COUNTDOWN_INTERVAL_SECONDS
