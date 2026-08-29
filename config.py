@@ -42,7 +42,8 @@ class Config:
     VOLTXSMS_GET_OTP_URL: str = f"{VOLTXSMS_BASE_URL}/get_otp"
     VOLTXSMS_CANCEL_URL: str = f"{VOLTXSMS_BASE_URL}/cancel_number"
     
-    # Reward Paid to User per Successful OTP Received (in BDT ৳)
+    # Currency Rates & Rewards
+    DEFAULT_USD_TO_BDT: float = 120.0
     DEFAULT_USER_OTP_REWARD: float = 0.200
     DEFAULT_JOINING_BONUS: float = 0.000
     
@@ -113,7 +114,7 @@ class Config:
     )
 
 # =====================================================================
-# GLOBAL DIRECT EXPORTS FOR STRICT IMPORTS
+# GLOBAL DIRECT EXPORTS FOR STRICT IMPORTS (PREVENTS IMPORTERROR ON RENDER)
 # =====================================================================
 BOT_TOKEN = Config.BOT_TOKEN
 API_ID = Config.API_ID
@@ -128,6 +129,7 @@ VOLTXSMS_BASE_URL = Config.VOLTXSMS_BASE_URL
 VOLTXSMS_GET_NUM_URL = Config.VOLTXSMS_GET_NUM_URL
 VOLTXSMS_GET_OTP_URL = Config.VOLTXSMS_GET_OTP_URL
 VOLTXSMS_CANCEL_URL = Config.VOLTXSMS_CANCEL_URL
+DEFAULT_USD_TO_BDT = Config.DEFAULT_USD_TO_BDT
 DEFAULT_USER_OTP_REWARD = Config.DEFAULT_USER_OTP_REWARD
 DEFAULT_JOINING_BONUS = Config.DEFAULT_JOINING_BONUS
 MIN_WITHDRAWAL_AMOUNT = Config.MIN_WITHDRAWAL_AMOUNT
