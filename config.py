@@ -3,9 +3,8 @@ from typing import Dict, Any, List
 
 class Config:
     """
-    Central Configuration Module for Telegram OTP Bot & VoltxSMS Integration.
-    Handles environment variables, default database paths, system toggles,
-    API endpoints, and audio/animation configurations.
+    Central Dynamic Configuration Module for Telegram OTP Bot & VoltxSMS Integration.
+    Features automated variable extraction for Render, Heroku, and Linux VPS environments.
     """
 
     # ==========================================
@@ -27,26 +26,23 @@ class Config:
     DEFAULT_OTP_GROUP_LINK: str = os.getenv("OTP_GROUP_LINK", "https://t.me/your_otp_group")
 
     # ==========================================
-    # DATABASE SETTINGS
+    # DATABASE & STORAGE SETTINGS
     # ==========================================
     DB_NAME: str = os.getenv("DB_NAME", "bot_database.db")
+    MONGO_URI: str = os.getenv("MONGO_URI", "sqlite://bot_database.db")
     USE_SQLITE: bool = True
-    
-    # Maximum concurrent pool connections if using async SQL engine
     DB_POOL_SIZE: int = 20
 
     # ==========================================
     # VOLTXSMS API INTEGRATION SETTINGS
     # ==========================================
-    # Default VoltxSMS Access / M-Token Key
     VOLTXSMS_M_TOKEN: str = os.getenv("VOLTXSMS_M_TOKEN", "")
-    VOLTXSMS_BASE_URL: str = "https://voltxsms.com/api"  # Base endpoint for VoltxSMS
+    VOLTXSMS_BASE_URL: str = "https://voltxsms.com/api"
     VOLTXSMS_GET_NUM_URL: str = f"{VOLTXSMS_BASE_URL}/get_number"
     VOLTXSMS_GET_OTP_URL: str = f"{VOLTXSMS_BASE_URL}/get_otp"
     VOLTXSMS_CANCEL_URL: str = f"{VOLTXSMS_BASE_URL}/cancel_number"
     
-    # Reward Paid to User per Successful OTP Received (in Local Currency / BDT ৳)
-    # VoltxSMS pays vendor ~৳0.70; User gets configured reward rate
+    # Reward Paid to User per Successful OTP Received (in BDT ৳)
     DEFAULT_USER_OTP_REWARD: float = 0.200
     
     # Minimum Withdrawal Threshold (in BDT ৳)
@@ -61,10 +57,7 @@ class Config:
     # ==========================================
     # AUDIO & SOUND NOTIFICATION SETTINGS
     # ==========================================
-    # Toggle sound effects on/off by default
     SOUND_NOTIFICATIONS_ENABLED: bool = True
-    
-    # Custom Telegram Audio File IDs or URLs for Actions
     SOUND_NUMBER_ASSIGNED: str = os.getenv("SOUND_NUM_ASSIGNED", "https://example.com/audio/assigned.mp3")
     SOUND_OTP_RECEIVED: str = os.getenv("SOUND_OTP_REC", "https://example.com/audio/otp_success.mp3")
     SOUND_WITHDRAW_SUCCESS: str = os.getenv("SOUND_WITHDRAW", "https://example.com/audio/withdraw.mp3")
@@ -81,13 +74,11 @@ class Config:
         "AUTO_REFUND_TIMEOUT": True     # Cancel numbers automatically after timeout
     }
 
-    # Default OTP Waiting Timeout for Free Numbers (in Seconds)
     OTP_WAIT_TIMEOUT: int = 300  # 5 minutes
 
     # ==========================================
     # DEFAULT COUNTRY & SERVICES DATA
     # ==========================================
-    # Pre-configured Countries with Codes, Flags and Default Reward Rates
     DEFAULT_COUNTRIES: List[Dict[str, Any]] = [
         {"name": "Bangladesh", "code": "BD", "flag": "🇧🇩", "reward": 0.200, "status": True},
         {"name": "Cameroon", "code": "CM", "flag": "🇨🇲", "reward": 0.200, "status": True},
@@ -97,7 +88,6 @@ class Config:
         {"name": "Uzbekistan", "code": "UZ", "flag": "🇺🇿", "reward": 0.250, "status": True},
     ]
 
-    # Pre-configured Services Supported
     DEFAULT_SERVICES: List[Dict[str, Any]] = [
         {"name": "Facebook", "key": "fb", "icon": "📘", "status": True},
         {"name": "WhatsApp", "key": "wa", "icon": "🟢", "status": True},
@@ -140,5 +130,27 @@ class Config:
         "📱 <b>Number:</b> <code>{masked_number}</code>\n"
         "🔑 <b>OTP:</b> <code>{otp_code}</code>"
     )
-    
+
+# =====================================================================
+# GLOBAL DIRECT EXPORTS FOR STRICT IMPORTS (PREVENTS IMPORTERROR ON RENDER)
+# =====================================================================
 BOT_TOKEN = Config.BOT_TOKEN
+API_ID = Config.API_ID
+API_HASH = Config.API_HASH
+ADMIN_IDS = Config.ADMIN_IDS
+MONGO_URI = Config.MONGO_URI
+DB_NAME = Config.DB_NAME
+DEFAULT_SUPPORT_BOT = Config.DEFAULT_SUPPORT_BOT
+DEFAULT_OTP_GROUP_LINK = Config.DEFAULT_OTP_GROUP_LINK
+VOLTXSMS_M_TOKEN = Config.VOLTXSMS_M_TOKEN
+VOLTXSMS_BASE_URL = Config.VOLTXSMS_BASE_URL
+VOLTXSMS_GET_NUM_URL = Config.VOLTXSMS_GET_NUM_URL
+VOLTXSMS_GET_OTP_URL = Config.VOLTXSMS_GET_OTP_URL
+VOLTXSMS_CANCEL_URL = Config.VOLTXSMS_CANCEL_URL
+DEFAULT_USER_OTP_REWARD = Config.DEFAULT_USER_OTP_REWARD
+MIN_WITHDRAWAL_AMOUNT = Config.MIN_WITHDRAWAL_AMOUNT
+DEFAULT_2FA_EXPIRY_SECONDS = Config.DEFAULT_2FA_EXPIRY_SECONDS
+COUNTDOWN_INTERVAL_SECONDS = Config.COUNTDOWN_INTERVAL_SECONDS
+SOUND_NOTIFICATIONS_ENABLED = Config.SOUND_NOTIFICATIONS_ENABLED
+SYSTEM_TOGGLES = Config.SYSTEM_TOGGLES
+    
