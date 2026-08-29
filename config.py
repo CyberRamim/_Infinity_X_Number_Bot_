@@ -197,6 +197,15 @@ DEFAULT_JOINING_BONUS = Config.DEFAULT_JOINING_BONUS
 MIN_WITHDRAWAL_AMOUNT = Config.MIN_WITHDRAWAL_AMOUNT
 MAX_RANGES_PER_COUNTRY = Config.MAX_RANGES_PER_COUNTRY
 
+# Default Force Join Channels Configuration
+DEFAULT_FORCE_JOIN_CHANNELS = [
+    {
+        "channel_id": -1001234567890,  # তোমার টেলিগ্রাম চ্যানেলের Chat ID (যদি থাকে)
+        "channel_url": "https://t.me/YourChannelLink",  # চ্যানেলের লিংক
+        "channel_name": "Official Channel"
+    }
+]
+
 DEFAULT_2FA_EXPIRY_SECONDS = Config.DEFAULT_2FA_EXPIRY_SECONDS
 COUNTDOWN_INTERVAL_SECONDS = Config.COUNTDOWN_INTERVAL_SECONDS
 OTP_WAIT_TIMEOUT = Config.OTP_WAIT_TIMEOUT
