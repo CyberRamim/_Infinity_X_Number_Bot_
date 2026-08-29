@@ -48,7 +48,7 @@ async def middleware_check(update: Update, context: ContextTypes.DEFAULT_TYPE) -
     if not user:
         return True
 
-    # 1. Register User in Database (Safely without extra arguments)
+    # 1. Safe User Registration
     try:
         db.register_or_get_user(
             user_id=user.id,
@@ -63,7 +63,11 @@ async def middleware_check(update: Update, context: ContextTypes.DEFAULT_TYPE) -
         return True
 
     # 2. Check Force Join Toggle State
-    force_join_enabled = bool(int(db.get_setting("toggle_force_join", "1")))
+    try:
+        force_join_enabled = bool(int(db.get_setting("toggle_force_join", "1")))
+    except Exception:
+        force_join_enabled = False
+
     if not force_join_enabled:
         return True
 
@@ -130,7 +134,6 @@ async def force_join_verify_callback(update: Update, context: ContextTypes.DEFAU
 
     await query.answer()
 
-    # Re-run Middleware Check
     is_joined = await middleware_check(update, context)
     if is_joined:
         await query.message.delete()
@@ -145,12 +148,9 @@ async def force_join_verify_callback(update: Update, context: ContextTypes.DEFAU
 # =============================================================================
 async def user_menu_text_router(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """
-    Routes main menu reply keyboard text inputs (e.g., Get Number, USA Name, My Account, 2FA).
+    Routes main menu reply keyboard text inputs.
     """
     if not update.message or not update.message.text:
-        return
-
-    if not await middleware_check(update, context):
         return
 
     text = update.message.text.strip()
@@ -158,33 +158,43 @@ async def user_menu_text_router(update: Update, context: ContextTypes.DEFAULT_TY
     if not user:
         return
 
-    # 🔑 A. Admin Input Interceptor (API Key Update)
+    # Admin Input Interceptor (For updating VoltxSMS Key)
     if context.user_data.get("awaiting_api_key"):
         if user.id in ADMIN_IDS:
-            new_key = text
-            db.set_setting("voltx_api_key", new_key)
+            db.set_setting("voltx_api_key", text)
             context.user_data["awaiting_api_key"] = False
             await update.message.reply_text(
-                f"✅ <b>VoltxSMS API Key updated successfully!</b>\n\n🔑 <b>New Token:</b> <code>{new_key}</code>",
+                f"✅ <b>VoltxSMS API Key updated successfully!</b>\n\n🔑 <b>New Token:</b> <code>{text}</code>",
                 parse_mode="HTML"
             )
             return
 
-    # 1. Get Virtual Number Selection / USA Name / USA Number
-    if text in ("📱 Get Number", "🇺🇸 USA Name", "🇺🇸 USA Number"):
-        countries = db.get_active_countries()
-        markup = kb.country_selection_keyboard(countries)
-        await update.message.reply_text(
-            "🌐 <b>Select Available Country:</b>\nChoose a country to get instant numbers:",
-            reply_markup=markup,
-            parse_mode="HTML"
-        )
+    if not await middleware_check(update, context):
+        return
 
-    # 2. User Profile / Account Details
-    elif text == "👤 My Account":
-        user_data = db.register_or_get_user(user.id, user.username, user.first_name)
-        balance = user_data.get("balance", 0.0) if user_data else 0.0
-        total_orders = user_data.get("total_orders", 0) if user_data else 0
+    # 1. Virtual Number & USA Name Handler
+    if any(keyword in text for keyword in ["Get Number", "USA Name", "USA Number", "📱", "🇺🇸"]):
+        try:
+            countries = db.get_active_countries()
+            markup = kb.country_selection_keyboard(countries)
+            await update.message.reply_text(
+                "🌐 <b>Select Available Country:</b>\nChoose a country to get instant numbers:",
+                reply_markup=markup,
+                parse_mode="HTML"
+            )
+        except Exception as e:
+            logger.error(f"Error fetching countries: {e}")
+            await update.message.reply_text("❌ Failed to load country list. Please try again.")
+
+    # 2. My Account Handler
+    elif "My Account" in text or "👤" in text:
+        try:
+            user_data = db.register_or_get_user(user.id, user.username, user.first_name) or {}
+            balance = user_data.get("balance", 0.0)
+            total_orders = user_data.get("total_orders", 0)
+        except Exception:
+            balance = 0.0
+            total_orders = 0
         
         acc_text = (
             "👤 <b>User Profile Details</b>\n\n"
@@ -195,15 +205,22 @@ async def user_menu_text_router(update: Update, context: ContextTypes.DEFAULT_TY
         )
         await update.message.reply_text(acc_text, parse_mode="HTML")
 
-    # 3. Withdrawal Requests
-    elif text == "💰 Withdrawal":
-        withdraw_enabled = bool(int(db.get_setting("toggle_withdrawals", "1")))
+    # 3. Withdrawal Handler
+    elif "Withdrawal" in text or "💰" in text:
+        try:
+            withdraw_enabled = bool(int(db.get_setting("toggle_withdrawals", "1")))
+        except Exception:
+            withdraw_enabled = True
+
         if not withdraw_enabled:
             await update.message.reply_text("🔴 <b>Withdrawals are currently disabled by Admin!</b>", parse_mode="HTML")
             return
 
-        user_data = db.register_or_get_user(user.id, user.username, user.first_name)
-        balance = user_data.get("balance", 0.0) if user_data else 0.0
+        try:
+            user_data = db.register_or_get_user(user.id, user.username, user.first_name) or {}
+            balance = user_data.get("balance", 0.0)
+        except Exception:
+            balance = 0.0
         
         text_out = (
             "💰 <b>Balance Withdrawal Request</b>\n\n"
@@ -213,9 +230,9 @@ async def user_menu_text_router(update: Update, context: ContextTypes.DEFAULT_TY
         )
         await update.message.reply_text(text_out, reply_markup=kb.support_keyboard(), parse_mode="HTML")
 
-    # 4. 2FA Dynamic Fast Code Generator
-    elif text == "🛡️ 2FA":
-        totp_dummy = "849201"  # TOTP Dynamic Placeholder
+    # 4. 2FA Code Generator Handler
+    elif "2FA" in text or "🛡️" in text:
+        totp_dummy = "849201"
         token_dummy = f"totp_{user.id}"
         
         session = two_fa_engine.create_2fa_session(user.id, token_dummy, totp_dummy)
@@ -226,7 +243,6 @@ async def user_menu_text_router(update: Update, context: ContextTypes.DEFAULT_TY
             parse_mode="HTML"
         )
         
-        # Start Live Dynamic Timer Editing Task
         await two_fa_engine.start_live_countdown(
             chat_id=msg.chat_id,
             message_id=msg.message_id,
@@ -234,9 +250,13 @@ async def user_menu_text_router(update: Update, context: ContextTypes.DEFAULT_TY
             context=context
         )
 
-    # 5. Support & Channels
-    elif text == "☎️ Support":
-        support_bot = db.get_setting("support_bot_username", DEFAULT_SUPPORT_BOT)
+    # 5. Support Handler
+    elif "Support" in text or "☎️" in text:
+        try:
+            support_bot = db.get_setting("support_bot_username", DEFAULT_SUPPORT_BOT)
+        except Exception:
+            support_bot = DEFAULT_SUPPORT_BOT
+            
         markup = kb.support_keyboard(support_bot=support_bot)
         await update.message.reply_text(
             "☎️ <b>Official Support & Channel Links</b>\n\nClick below to contact Admin or Join Live OTP Group:",
@@ -306,7 +326,7 @@ async def universal_callback_router(update: Update, context: ContextTypes.DEFAUL
                     phone_number=phone_num,
                     country_code=country_code,
                     service_key=service_key,
-                    reward_amount=0.50  # BDT Rate
+                    reward_amount=0.50
                 )
                 
                 card_text = (
@@ -319,7 +339,6 @@ async def universal_callback_router(update: Update, context: ContextTypes.DEFAUL
                 markup = kb.active_number_keyboard(order_id, country_code)
                 msg = await query.edit_message_text(card_text, reply_markup=markup, parse_mode="HTML")
                 
-                # Start Background Async OTP Polling Loop
                 await otp_handler.start_otp_polling(
                     order_id=order_id,
                     chat_id=msg.chat_id,
@@ -372,7 +391,7 @@ def main() -> None:
 
     app.post_init = post_init
 
-    # 1. Register Admin Module Handlers
+    # 1. Register Admin Module Handlers FIRST
     register_admin_handlers(app)
 
     # 2. Register Commands
@@ -382,7 +401,7 @@ def main() -> None:
     app.add_handler(CallbackQueryHandler(force_join_verify_callback, pattern="^check_force_join$"))
     app.add_handler(CallbackQueryHandler(universal_callback_router))
 
-    # 4. Register Menu Text Filter Router (Must be at the very end of MessageHandlers)
+    # 4. Register Menu Text Filter Router (Catches all reply keyboard text clicks)
     app.add_handler(MessageHandler(filters.TEXT & (~filters.COMMAND), user_menu_text_router))
 
     # Boot Polling
@@ -391,3 +410,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+            
