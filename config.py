@@ -141,3 +141,4 @@ class Config:
         "🔑 <b>OTP:</b> <code>{otp_code}</code>"
     )
     
+BOT_TOKEN = Config.BOT_TOKEN
