@@ -100,7 +100,7 @@ async def cmd_tools_menu(message: types.Message):
         InlineKeyboardButton("❌ Close Tools", callback_data="close_tools")
     )
 
-    await message.answer(tools_caption, reply_markup=keyboard, parse_mode="HTML")
+    await message.edit_text(tools_caption, reply_markup=keyboard, parse_mode="HTML")
 
 async def tool_2fa_prompt_callback(query: types.CallbackQuery):
     """
