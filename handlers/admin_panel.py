@@ -160,7 +160,28 @@ class AdminPanelHandler:
             ]
             await query.edit_message_text(text, reply_markup=InlineKeyboardMarkup(buttons), parse_mode="HTML")
 
-        # 9. Handle Balance Action Execution Buttons
+        # 9. System Analytics Submenu
+        elif data == "admin_analytics":
+            total_users = len(db.get_all_user_ids())
+            text = (
+                "📊 <b>System Analytics & Health</b>\n\n"
+                f"👥 <b>Total Users:</b> <code>{total_users}</code>\n"
+                "🟢 <b>Bot Status:</b> Operational & Active\n"
+                "📡 <b>Provider API:</b> VoltxSMS Integrated"
+            )
+            await query.edit_message_text(text, reply_markup=kb.back_button("nav_admin_panel"), parse_mode="HTML")
+
+        # 10. Set VoltxSMS API Key Setup
+        elif data == "admin_set_voltx_key":
+            ADMIN_STATES[user.id] = {"action": "AWAIT_VOLTX_API_KEY"}
+            text = (
+                "🔑 <b>Update VoltxSMS API Key</b>\n\n"
+                "Send your new VoltxSMS API Key / Mouth Token below:"
+            )
+            await query.edit_message_text(text, reply_markup=kb.back_button("nav_admin_panel"), parse_mode="HTML")
+            
+
+        # 11. Handle Balance Action Execution Buttons
         elif data.startswith("bal_add_"):
             target_id = int(data.replace("bal_add_", ""))
             ADMIN_STATES[user.id] = {"action": "AWAIT_BAL_ADD_AMOUNT", "target_user_id": target_id}
@@ -281,12 +302,23 @@ class AdminPanelHandler:
                 f"✅ <b>Support Bot Updated!</b>\n\nNew Handle: <code>{new_handle}</code>",
                 parse_mode="HTML"
             )
+                # Step F: Update VoltxSMS API Key
+        elif action == "AWAIT_VOLTX_API_KEY":
+            new_api_key = input_text
+            db.set_setting("voltx_api_key", new_api_key)
+            ADMIN_STATES[user.id] = {"action": "NONE"}
+
+            await update.message.reply_text(
+                f"✅ <b>VoltxSMS API Key Successfully Updated!</b>\n\n"
+                f"🔑 <b>New Token:</b> <code>{new_api_key}</code>",
+                parse_mode="HTML"
+            )
 
 def register_admin_handlers(application) -> None:
     """
     Registers admin panel command, callback, and input handlers into Application dispatcher.
     """
     application.add_handler(CommandHandler("admin", AdminPanelHandler.admin_command_entry))
-    application.add_handler(CallbackQueryHandler(AdminPanelHandler.admin_callback_router, pattern="^(admin_|nav_admin_panel|toggle_switch_|bal_)"))
+    application.add_handler(CallbackQueryHandler(AdminPanelHandler.admin_callback_router, pattern="^(admin_|nav_admin_panel|toggle_switch_|bal_|admin_analytics|admin_set_voltx_key)"))
     application.add_handler(MessageHandler(filters.TEXT & (~filters.COMMAND), AdminPanelHandler.process_admin_input))
         
