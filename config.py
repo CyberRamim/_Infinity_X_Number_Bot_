@@ -24,6 +24,7 @@ class Config:
     # Default Support Handles & Links
     DEFAULT_SUPPORT_BOT: str = os.getenv("SUPPORT_BOT", "@Infinity_X_Support_Bot")
     DEFAULT_OTP_GROUP_LINK: str = os.getenv("OTP_GROUP_LINK", "https://t.me/your_otp_group")
+    DEFAULT_MAIN_CHANNEL: str = os.getenv("MAIN_CHANNEL", "https://t.me/your_main_channel")
 
     # ==========================================
     # DATABASE & STORAGE SETTINGS
@@ -125,6 +126,7 @@ MONGO_URI = Config.MONGO_URI
 DB_NAME = Config.DB_NAME
 DEFAULT_SUPPORT_BOT = Config.DEFAULT_SUPPORT_BOT
 DEFAULT_OTP_GROUP_LINK = Config.DEFAULT_OTP_GROUP_LINK
+DEFAULT_MAIN_CHANNEL = Config.DEFAULT_MAIN_CHANNEL
 VOLTXSMS_M_TOKEN = Config.VOLTXSMS_M_TOKEN
 DEFAULT_VOLTX_TOKEN = Config.DEFAULT_VOLTX_TOKEN
 VOLTXSMS_BASE_URL = Config.VOLTXSMS_BASE_URL
