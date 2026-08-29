@@ -22,7 +22,7 @@ class Config:
     # ---------------------------------------------------------------------------
     # 🤖 TELEGRAM BOT CORE API SETTINGS
     # ---------------------------------------------------------------------------
-    BOT_TOKEN: str = os.getenv("BOT_TOKEN", "8845004776:AAEXvMQiwh_3YPC7aqDSCAeP19cFBc6s1zo")
+    BOT_TOKEN: str = os.getenv("BOT_TOKEN", "8845004776:AAEUQCRH5Fmph3uIW-aauAqBQWyFu1HQC7c")
     API_ID: int = int(os.getenv("API_ID", "1234567"))
     API_HASH: str = os.getenv("API_HASH", "YOUR_API_HASH_HERE")
     
