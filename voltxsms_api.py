@@ -1,14 +1,17 @@
 import asyncio
 import logging
 import aiohttp
-from typing import Dict, Any, Optional
+from typing import Dict, Any, Optional, List
 from config import (
     VOLTXSMS_BASE_URL,
     VOLTXSMS_M_TOKEN,
     VOLTXSMS_GET_NUM_URL,
     VOLTXSMS_GET_OTP_URL,
     VOLTXSMS_CANCEL_URL,
-    OTP_WAIT_TIMEOUT
+    VOLTXSMS_BALANCE_URL,
+    VOLTXSMS_SERVICES_URL,
+    OTP_WAIT_TIMEOUT,
+    MONITOR_INTERVAL_SECONDS
 )
 
 logger = logging.getLogger("VoltxSMS_API_Engine")
@@ -16,9 +19,9 @@ logger = logging.getLogger("VoltxSMS_API_Engine")
 class VoltxSMSAPI:
     """
     =============================================================================
-    🚀 MASTER VOLTXSMS DUAL-TOKEN API INTEGRATION ENGINE
+    🚀 MASTER VOLTXSMS DUAL-TOKEN & HIGH-SPEED OTP ENGINE
     Supports Standard VoltxSMS API Key & Direct Bearer Session (M-Token ey...).
-    Handles Asynchronous Requests, Real-Time OTP Fetching, Cancellation & Errors.
+    Handles Asynchronous Requests, 1.5s Real-Time OTP Fetching, Cancellation & Errors.
     =============================================================================
     """
 
@@ -51,7 +54,7 @@ class VoltxSMSAPI:
         json_data: Optional[Dict[str, Any]] = None
     ) -> Dict[str, Any]:
         """
-        Executes robust HTTP requests with retry logic and error handling.
+        Executes robust HTTP requests with 3x retry logic and error handling.
         """
         if not params:
             params = {}
@@ -70,7 +73,7 @@ class VoltxSMSAPI:
                         params=params,
                         json=json_data,
                         headers=self.headers,
-                        timeout=aiohttp.ClientTimeout(total=15)
+                        timeout=aiohttp.ClientTimeout(total=10)
                     ) as response:
                         
                         if response.status in (200, 201):
@@ -96,7 +99,7 @@ class VoltxSMSAPI:
                 except Exception as e:
                     logger.error(f"❌ VoltxSMS Network Exception (Attempt {attempt}): {e}")
                 
-                await asyncio.sleep(1.0)
+                await asyncio.sleep(0.5)
 
         return {"success": False, "message": "VoltxSMS Server Unreachable or Timeout", "error": "Server Unreachable"}
 
@@ -121,7 +124,7 @@ class VoltxSMSAPI:
         if res["success"]:
             data = res["data"]
             
-            # Flexible Parsing for Various VoltxSMS API Formats
+            # Universal Flexible Parsing for VoltxSMS API Formats
             order_id = data.get("id") or data.get("order_id") or data.get("tzid")
             phone_number = data.get("number") or data.get("phone") or data.get("phone_number")
             used_range = data.get("range") or data.get("line") or "Standard VIP"
@@ -146,7 +149,7 @@ class VoltxSMSAPI:
         return {"success": False, "message": res.get("message", "Failed to contact VoltxSMS API"), "error": res.get("error")}
 
     # =========================================================================
-    # 🔑 LIVE OTP POLLING ENGINE
+    # 🔑 LIVE 1.5s OTP POLLING ENGINE
     # =========================================================================
     async def check_otp(self, order_id: str) -> Dict[str, Any]:
         """
@@ -186,6 +189,28 @@ class VoltxSMSAPI:
         return {"success": False, "status": "ERROR", "message": res.get("message", "Polling Error")}
 
     # =========================================================================
+    # ⏱️ ASYNC OTP POLLING LOOP (1.5s Speed Engine)
+    # =========================================================================
+    async def poll_otp_loop(self, order_id: str, timeout: int = OTP_WAIT_TIMEOUT) -> Dict[str, Any]:
+        """
+        High-speed async continuous monitoring loop for fast OTP delivery.
+        """
+        start_time = asyncio.get_event_loop().time()
+        
+        while (asyncio.get_event_loop().time() - start_time) < timeout:
+            result = await self.check_otp(order_id)
+            
+            if result["success"] and result["status"] == "RECEIVED":
+                return result
+            
+            if result.get("status") == "EXPIRED":
+                return result
+
+            await asyncio.sleep(MONITOR_INTERVAL_SECONDS)
+
+        return {"success": False, "status": "TIMEOUT", "message": "OTP waiting period expired."}
+
+    # =========================================================================
     # ❌ CANCEL & REFUND ENGINE
     # =========================================================================
     async def cancel_number(self, order_id: str) -> Dict[str, Any]:
@@ -208,6 +233,35 @@ class VoltxSMSAPI:
         
         return {"success": False, "message": res.get("message", "Unable to cancel order at this moment.")}
 
+    # =========================================================================
+    # 💳 ACCOUNT BALANCE & SERVICES MONITORING ENGINE
+    # =========================================================================
+    async def get_account_balance(self) -> Dict[str, Any]:
+        """
+        Retrieves current account balance from VoltxSMS API.
+        """
+        target_url = VOLTXSMS_BALANCE_URL or f"{self.base_url}/user/balance"
+        res = await self._send_request("GET", target_url)
+
+        if res["success"]:
+            data = res["data"]
+            balance = data.get("balance") or data.get("amount") or 0.0
+            return {"success": True, "balance": float(balance)}
+
+        return {"success": False, "balance": 0.0, "message": res.get("message", "Failed to get balance")}
+
+    async def get_available_services(self) -> List[Dict[str, Any]]:
+        """
+        Fetches live list of available services & stock counts from VoltxSMS.
+        """
+        target_url = VOLTXSMS_SERVICES_URL or f"{self.base_url}/services"
+        res = await self._send_request("GET", target_url)
+
+        if res["success"] and isinstance(res["data"], list):
+            return res["data"]
+
+        return []
+
 # Singleton Instance Creation
 voltx_api = VoltxSMSAPI()
-                            
+    
