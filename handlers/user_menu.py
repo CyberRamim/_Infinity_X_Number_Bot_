@@ -2,7 +2,7 @@ import logging
 from aiogram import types, Dispatcher
 from aiogram.types import ReplyKeyboardMarkup, KeyboardButton, InlineKeyboardMarkup, InlineKeyboardButton
 from database import db
-from config import BOT_USERNAME, DEFAULT_SUPPORT_BOT, DEFAULT_OTP_GROUP_LINK
+from config import BOT_USERNAME, DEFAULT_SUPPORT_BOT, DEFAULT_OTP_GROUP_LINK, MIN_WITHDRAW_LIMIT
 
 logger = logging.getLogger("UserMenuEngine")
 
@@ -17,6 +17,10 @@ def get_user_main_menu() -> ReplyKeyboardMarkup:
     keyboard.add(
         KeyboardButton("☎️ Get Number"),
         KeyboardButton("💳 My Balance")
+    )
+    keyboard.add(
+        KeyboardButton("💸 Withdraw"),
+        KeyboardButton("🔗 Referral Program")
     )
     keyboard.add(
         KeyboardButton("🎁 Free Bonus"),
@@ -47,14 +51,23 @@ def get_force_join_keyboard(channel_link: str) -> InlineKeyboardMarkup:
 # ==============================================================================
 async def cmd_start(message: types.Message):
     """
-    Advanced Start Command Handler with dynamic user registration and checks.
+    Advanced Start Command Handler with dynamic user registration, referral parsing, and force join checks.
     """
     user_id = message.from_user.id
     username = message.from_user.username or ""
     full_name = message.from_user.full_name or "User"
 
+    # Extract deep-linking start argument (e.g., referral link /start 12345678)
+    args = message.get_args()
+    referred_by = int(args) if args and args.isdigit() and int(args) != user_id else None
+
     # Synchronous call to SQLite database singleton
-    user_data = db.register_or_get_user(user_id=user_id, username=username, first_name=full_name)
+    user_data = db.register_or_get_user(
+        user_id=user_id, 
+        username=username, 
+        first_name=full_name, 
+        referred_by=referred_by
+    )
     
     # Check force join settings
     force_channel_link = db.get_setting("main_channel_link", DEFAULT_OTP_GROUP_LINK)
@@ -67,7 +80,8 @@ async def cmd_start(message: types.Message):
             f"<b>✨ What you can do here:</b>\n"
             f"• ☎️ Instant number generation across global services.\n"
             f"• ⚡ Real-time live OTP polling engine.\n"
-            f"• 💰 Secure wallet with automated tracking.\n\n"
+            f"• 💰 Secure wallet with automated tracking.\n"
+            f"• 🔗 Earn extra balance with our referral system.\n\n"
             f"<b>📢 FORCE JOIN REQUIREMENT:</b>\n"
             f"<i>Please join our official update channel below to unlock full access and claim your instant joining bonus!</i> 👇"
         )
@@ -107,7 +121,7 @@ async def verify_join_callback(query: types.CallbackQuery):
 
         if is_member:
             db.set_force_join_complete(user_id)
-            bonus_amount = 0.50  # Default verified bonus
+            bonus_amount = float(db.get_setting("joining_bonus", "0.50"))
             db.update_user_balance(user_id, bonus_amount, operation="ADD")
 
             success_text = (
@@ -144,7 +158,7 @@ async def verify_join_callback(query: types.CallbackQuery):
 # ==============================================================================
 async def btn_my_balance(message: types.Message):
     """
-    Displays real-time wallet balance and earnings statistics.
+    Displays real-time wallet balance, referral earnings, and overall account stats.
     """
     user_id = message.from_user.id
     user = db.register_or_get_user(user_id, message.from_user.username, message.from_user.full_name)
@@ -157,11 +171,67 @@ async def btn_my_balance(message: types.Message):
         f"💰 <b>Main Balance:</b> ৳{user.get('balance', 0.0):.2f}\n"
         f"📈 <b>Today's Earning:</b> ৳{user.get('todays_earning', 0.0):.2f}\n"
         f"🏆 <b>Total Earning:</b> ৳{user.get('total_earning', 0.0):.2f}\n"
+        f"👥 <b>Total Referrals:</b> {user.get('total_referrals', 0)}\n"
         f"📦 <b>Completed Orders:</b> {user.get('total_orders', 0)}\n"
         f"━━━━━━━━━━━━━━━━━━━━━\n"
-        f"<i>💡 Earn more by completing active verification tasks!</i>"
+        f"<i>💡 Earn more by inviting friends or completing active verification tasks!</i>"
     )
     await message.answer(balance_text, parse_mode="HTML")
+
+async def btn_withdraw(message: types.Message):
+    """
+    Withdrawal request entry point with balance checking and minimum limits.
+    """
+    user_id = message.from_user.id
+    user = db.register_or_get_user(user_id, message.from_user.username, message.from_user.full_name)
+    balance = user.get("balance", 0.0)
+    min_limit = float(db.get_setting("min_withdraw", MIN_WITHDRAW_LIMIT if 'MIN_WITHDRAW_LIMIT' in globals() else 50.0))
+
+    keyboard = InlineKeyboardMarkup(row_width=2)
+    keyboard.add(
+        InlineKeyboardButton("📱 bKash", callback_data="withdraw_method_bkash"),
+        InlineKeyboardButton("🟧 Nagad", callback_data="withdraw_method_nagad")
+    )
+
+    withdraw_text = (
+        f"<b>💸 WITHDRAWAL CENTER</b>\n"
+        f"━━━━━━━━━━━━━━━━━━━━━\n"
+        f"💵 <b>Available Balance:</b> ৳{balance:.2f}\n"
+        f"⚠️ <b>Minimum Withdrawal:</b> ৳{min_limit:.2f}\n\n"
+    )
+
+    if balance < min_limit:
+        withdraw_text += f"❌ <i>You need at least <b>৳{min_limit:.2f}</b> to request a payout. Earn more and try again!</i>"
+        await message.answer(withdraw_text, parse_mode="HTML")
+    else:
+        withdraw_text += "👇 <i>Select your preferred mobile wallet payment method:</i>"
+        await message.answer(withdraw_text, reply_markup=keyboard, parse_mode="HTML")
+
+async def btn_referral_program(message: types.Message):
+    """
+    Displays personal referral link and earning stats.
+    """
+    user_id = message.from_user.id
+    user = db.register_or_get_user(user_id, message.from_user.username, message.from_user.full_name)
+    
+    ref_bonus = db.get_setting("referral_bonus", "1.00")
+    ref_link = f"https://t.me/{BOT_USERNAME}?start={user_id}"
+
+    ref_text = (
+        f"<b>🔗 REFERRAL & EARNING SYSTEM</b>\n"
+        f"━━━━━━━━━━━━━━━━━━━━━\n"
+        f"<i>Invite your friends and earn rewards instantly when they join!</i>\n\n"
+        f"💰 <b>Reward per Invite:</b> ৳{ref_bonus}\n"
+        f"👥 <b>Your Total Referrals:</b> {user.get('total_referrals', 0)}\n"
+        f"🎁 <b>Total Referral Earnings:</b> ৳{user.get('referral_earnings', 0.0):.2f}\n\n"
+        f"<b>👇 Your Personal Referral Link:</b>\n"
+        f"<code>{ref_link}</code>"
+    )
+    
+    keyboard = InlineKeyboardMarkup()
+    keyboard.add(InlineKeyboardButton("📤 Share Referral Link", url=f"https://t.me/share/url?url={ref_link}&text=Join%20this%20amazing%20OTP%20Bot%20now!"))
+
+    await message.answer(ref_text, reply_markup=keyboard, parse_mode="HTML")
 
 async def btn_free_bonus(message: types.Message):
     """
@@ -237,6 +307,8 @@ def register_user_handlers(dp: Dispatcher):
     
     # Button Handlers
     dp.register_message_handler(btn_my_balance, lambda m: m.text == "💳 My Balance")
+    dp.register_message_handler(btn_withdraw, lambda m: m.text == "💸 Withdraw")
+    dp.register_message_handler(btn_referral_program, lambda m: m.text == "🔗 Referral Program")
     dp.register_message_handler(btn_free_bonus, lambda m: m.text == "🎁 Free Bonus")
     dp.register_message_handler(btn_tools_2fa, lambda m: m.text == "🛠️ Tools & 2FA")
     dp.register_message_handler(btn_support_center, lambda m: m.text == "📞 Support Center")
