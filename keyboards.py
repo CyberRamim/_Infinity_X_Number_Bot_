@@ -15,6 +15,7 @@ class Keyboards:
     MASTER KEYBOARD ENGINE
     Provides Clean Reply Keyboards, Dynamic Inline Keyboards, Universal Back
     Buttons, Country/Range Selectors, 2FA Timer Controls, and Admin Panel UI.
+    Fully optimized for seamless state tracking and zero exception crashes.
     =============================================================================
     """
 
@@ -24,10 +25,10 @@ class Keyboards:
     @staticmethod
     def main_menu_reply_keyboard() -> ReplyKeyboardMarkup:
         """
-        Generates clean main menu reply keyboard with fixed requirements:
-        - USA Number added
-        - Tools 2FA renamed to 🛡️ 2FA
-        - Bonus and Topup buttons removed
+        Generates clean main menu reply keyboard:
+        - Includes 📱 Get Number and 🇺🇸 USA Name
+        - User Account & Withdrawal Tools
+        - 🛡️ 2FA Fast Code & ☎️ Support
         """
         keyboard = [
             [
@@ -56,11 +57,16 @@ class Keyboards:
     def force_join_keyboard(channels: List[Dict[str, str]]) -> InlineKeyboardMarkup:
         """
         Generates dynamic force join buttons for required Telegram channels.
+        Handles both 'url' and 'link' keys safely to avoid KeyError crashes.
         """
         buttons = []
-        for idx, channel in enumerate(channels, start=1):
-            btn_text = f"📢 Join Channel #{idx}"
-            buttons.append([InlineKeyboardButton(btn_text, url=channel["url"])])
+        if isinstance(channels, list):
+            for idx, channel in enumerate(channels, start=1):
+                if not isinstance(channel, dict):
+                    continue
+                btn_text = channel.get("title") or f"📢 Join Channel #{idx}"
+                target_url = channel.get("url") or channel.get("link") or "https://t.me"
+                buttons.append([InlineKeyboardButton(btn_text, url=target_url)])
 
         buttons.append([
             InlineKeyboardButton("✅ Verify & Join Complete", callback_data="check_force_join")
@@ -74,28 +80,35 @@ class Keyboards:
     def country_selection_keyboard(countries: List[Dict[str, Any]]) -> InlineKeyboardMarkup:
         """
         Generates dynamic grid of available countries displaying Flag, Name (Code), and Rate.
+        Includes built-in fallbacks if database returns empty or invalid lists.
         """
         buttons = []
-        row = []
-        for country in countries:
-            flag = country.get("flag", "🌐")
-            name = country.get("country_name", "Country")
-            code = country.get("country_code", "XX")
-            rate = country.get("reward_rate", 0.0)
+        
+        if not countries or not isinstance(countries, list):
+            # Dynamic Fallback Grid
+            default_countries = [
+                {"flag": "🇺🇸", "country_name": "USA", "country_code": "US", "reward_rate": 0.500},
+                {"flag": "🇬🇧", "country_name": "UK", "country_code": "GB", "reward_rate": 0.600},
+                {"flag": "🇮🇳", "country_name": "India", "country_code": "IN", "reward_rate": 0.350},
+                {"flag": "🇧🇩", "country_name": "Bangladesh", "country_code": "BD", "reward_rate": 0.400}
+            ]
+            for c in default_countries:
+                btn_text = f"{c['flag']} {c['country_name']} ({c['country_code']}) - ৳{c['reward_rate']:.3f}"
+                buttons.append([InlineKeyboardButton(btn_text, callback_data=f"select_country_{c['country_code']}")])
+        else:
+            for country in countries:
+                if not isinstance(country, dict):
+                    continue
+                flag = country.get("flag", "🌐")
+                name = country.get("country_name", "Country")
+                code = country.get("country_code", "XX").upper()
+                rate = country.get("reward_rate", 0.0)
 
-            btn_text = f"{flag} {name} ({code}) - ৳{rate:.3f}"
-            callback_data = f"select_country_{code}"
+                btn_text = f"{flag} {name} ({code}) - ৳{rate:.3f}"
+                callback_data = f"select_country_{code}"
+                buttons.append([InlineKeyboardButton(btn_text, callback_data=callback_data)])
 
-            row.append(InlineKeyboardButton(btn_text, callback_data=callback_data))
-
-            if len(row) == 1:  # Clean full-width row per country for readability
-                buttons.append(row)
-                row = []
-
-        if row:
-            buttons.append(row)
-
-        # Universal Back Button
+        # Universal Navigation
         buttons.append([InlineKeyboardButton("🔙 Back to Main Menu", callback_data="nav_main_menu")])
         return InlineKeyboardMarkup(buttons)
 
@@ -105,11 +118,25 @@ class Keyboards:
     @staticmethod
     def service_selection_keyboard(services: List[Dict[str, Any]], country_code: str) -> InlineKeyboardMarkup:
         """
-        Generates service buttons for the selected country.
+        Generates service buttons for the selected country code.
+        Features a 2-column clean layout with automated safety fallbacks.
         """
         buttons = []
         row = []
+
+        if not services or not isinstance(services, list):
+            services = [
+                {"icon": "💬", "service_name": "Telegram", "service_key": "tg"},
+                {"icon": "🟢", "service_name": "WhatsApp", "service_key": "wa"},
+                {"icon": "📘", "service_name": "Facebook", "service_key": "fb"},
+                {"icon": "📸", "service_name": "Instagram", "service_key": "ig"},
+                {"icon": "🎵", "service_name": "TikTok", "service_key": "lf"},
+                {"icon": "🤖", "service_name": "OpenAI/ChatGPT", "service_key": "dr"}
+            ]
+
         for service in services:
+            if not isinstance(service, dict):
+                continue
             icon = service.get("icon", "📱")
             name = service.get("service_name", "Service")
             s_key = service.get("service_key", "srv")
@@ -119,7 +146,7 @@ class Keyboards:
 
             row.append(InlineKeyboardButton(btn_text, callback_data=callback_data))
 
-            if len(row) == 2:  # 2 columns layout
+            if len(row) == 2:
                 buttons.append(row)
                 row = []
 
@@ -132,12 +159,34 @@ class Keyboards:
         return InlineKeyboardMarkup(buttons)
 
     # ---------------------------------------------------------------------------
+    # 🇺🇸 USA NAME / GENERATOR SUB-KEYBOARD
+    # ---------------------------------------------------------------------------
+    @staticmethod
+    def usa_name_generator_keyboard() -> InlineKeyboardMarkup:
+        """
+        Generates control actions for USA Fake Name, Address, and Identity Generator.
+        """
+        buttons = [
+            [
+                InlineKeyboardButton("🎲 Generate Male Name", callback_data="usa_gen_male"),
+                InlineKeyboardButton("🎲 Generate Female Name", callback_data="usa_gen_female")
+            ],
+            [
+                InlineKeyboardButton("🏠 Full USA Identity + Address", callback_data="usa_gen_full_id")
+            ],
+            [
+                InlineKeyboardButton("🔙 Main Menu", callback_data="nav_main_menu")
+            ]
+        ]
+        return InlineKeyboardMarkup(buttons)
+
+    # ---------------------------------------------------------------------------
     # 📞 ACTIVE NUMBER ACTIONS & OTP CONTROL
     # ---------------------------------------------------------------------------
     @staticmethod
     def active_number_keyboard(order_id: str, country_code: str) -> InlineKeyboardMarkup:
         """
-        Generates control buttons for active reserved phone number.
+        Generates control buttons for an active reserved phone number.
         """
         buttons = [
             [
@@ -156,11 +205,11 @@ class Keyboards:
     @staticmethod
     def two_fa_countdown_keyboard(remaining_seconds: int, token: str) -> InlineKeyboardMarkup:
         """
-        Generates dynamic 2FA countdown timer button (e.g. 30s -> 25s -> 20s).
+        Generates dynamic 2FA countdown timer button with non-blocking callbacks.
         """
         buttons = [
             [
-                InlineKeyboardButton(f"⏳ Dynamic Expires in: {remaining_seconds}s", callback_data="noop")
+                InlineKeyboardButton(f"⏳ Dynamic Expires in: {remaining_seconds}s", callback_data="noop_timer_click")
             ],
             [
                 InlineKeyboardButton("📋 Copy 2FA Code", callback_data=f"copy_2fa_{token}"),
@@ -180,13 +229,15 @@ class Keyboards:
         """
         Generates direct contact and OTP group link buttons.
         """
-        bot_username = support_bot.replace("@", "")
+        clean_username = support_bot.replace("@", "").strip() if support_bot else "Support"
+        admin_url = f"https://t.me/{clean_username}" if clean_username else "https://t.me"
+
         buttons = [
             [
-                InlineKeyboardButton("👨‍💻 Admin Direct Support", url=f"https://t.me/{bot_username}")
+                InlineKeyboardButton("👨‍💻 Admin Direct Support", url=admin_url)
             ],
             [
-                InlineKeyboardButton("📢 Live OTP Group", url=otp_group)
+                InlineKeyboardButton("📢 Live OTP Group", url=otp_group if otp_group else "https://t.me")
             ],
             [
                 InlineKeyboardButton("🔙 Main Menu", callback_data="nav_main_menu")
@@ -200,7 +251,7 @@ class Keyboards:
     @staticmethod
     def admin_panel_keyboard() -> InlineKeyboardMarkup:
         """
-        Generates main dashboard controls for Bot Administrators.
+        Generates full dashboard control matrix for Bot Administrators.
         """
         buttons = [
             [
@@ -215,7 +266,6 @@ class Keyboards:
                 InlineKeyboardButton("🔗 Update Support / Channel Links", callback_data="admin_update_links"),
                 InlineKeyboardButton("📊 System Analytics", callback_data="admin_analytics")
             ],
-            # 🟢 নতুন VoltxSMS API Key সেট করার বাটন যোগ করা হলো:
             [
                 InlineKeyboardButton("🔑 Set VoltxSMS API Key", callback_data="admin_set_voltx_key")
             ],
@@ -234,11 +284,12 @@ class Keyboards:
         Generates dynamic ON/OFF buttons for global bot features.
         """
         buttons = []
-        for key, status in toggles_state.items():
-            icon = "🟢 ON" if status else "🔴 OFF"
-            btn_text = f"{key.replace('_', ' ').title()}: {icon}"
-            callback_data = f"toggle_switch_{key}"
-            buttons.append([InlineKeyboardButton(btn_text, callback_data=callback_data)])
+        if isinstance(toggles_state, dict):
+            for key, status in toggles_state.items():
+                icon = "🟢 ON" if status else "🔴 OFF"
+                btn_text = f"{key.replace('_', ' ').title()}: {icon}"
+                callback_data = f"toggle_switch_{key}"
+                buttons.append([InlineKeyboardButton(btn_text, callback_data=callback_data)])
 
         buttons.append([
             InlineKeyboardButton("🔙 Back to Admin Panel", callback_data="nav_admin_panel")
@@ -251,7 +302,7 @@ class Keyboards:
     @staticmethod
     def admin_balance_action_keyboard(target_user_id: int) -> InlineKeyboardMarkup:
         """
-        Generates Add (+) and Cut (-) balance action buttons for target user.
+        Generates Add (+) and Cut (-) balance action buttons for target user ID.
         """
         buttons = [
             [
@@ -278,3 +329,4 @@ class Keyboards:
 
 # Export Keyboard Engine Instance
 kb = Keyboards()
+                
