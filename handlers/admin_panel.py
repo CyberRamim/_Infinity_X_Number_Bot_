@@ -25,7 +25,9 @@ logger = logging.getLogger("AdminPanelEngine")
     AWAIT_VOLTX_KEY,
     AWAIT_COUNTRY_RATE,
     AWAIT_RANGE_PREFIX,
-) = range(8)
+    AWAIT_BAN_USER_ID,
+    AWAIT_REJECT_REASON,
+) = range(10)
 
 
 # ---------------------------------------------------------------------------
@@ -42,6 +44,10 @@ def build_admin_main_keyboard() -> InlineKeyboardMarkup:
         [
             InlineKeyboardButton("⚙️ System Toggles", callback_data="admin_system_toggles"),
             InlineKeyboardButton("💰 Manage Balance", callback_data="admin_manage_balance"),
+        ],
+        [
+            InlineKeyboardButton("💸 Pending Withdrawals", callback_data="admin_pending_withdraws"),
+            InlineKeyboardButton("🚫 Ban / Unban User", callback_data="admin_ban_mgmt"),
         ],
         [
             InlineKeyboardButton("📢 Mass Broadcast", callback_data="admin_broadcast"),
@@ -76,7 +82,7 @@ async def admin_command_entry(update: Update, context: ContextTypes.DEFAULT_TYPE
     text = (
         "👑 <b>Master Admin Control Center ⚡</b>\n\n"
         "<i>Welcome Administrator! Select a module below to control bot configurations, "
-        "manage user balance, execute mass broadcasts, or toggle feature switches.</i> 🚀"
+        "manage user balance, approve withdrawals, execute mass broadcasts, or toggle feature switches.</i> 🚀"
     )
 
     await update.message.reply_html(text, reply_markup=build_admin_main_keyboard())
@@ -154,21 +160,77 @@ async def admin_callback_router(update: Update, context: ContextTypes.DEFAULT_TY
         await query.edit_message_text(text, reply_markup=kb, parse_mode="HTML")
         return AWAIT_USER_ID_FOR_BAL
 
-    # 6. Mass Broadcast Setup
+    # 6. Pending Withdrawal Approval Module
+    elif data == "admin_pending_withdraws":
+        pending_list = db.get_pending_withdrawals() if hasattr(db, 'get_pending_withdrawals') else []
+        
+        if not pending_list:
+            kb = InlineKeyboardMarkup([[InlineKeyboardButton("🔙 Back 🚀", callback_data="nav_admin_panel")]])
+            await query.edit_message_text("💸 <b>Pending Withdrawals</b>\n\n✨ <i>No pending withdrawal requests found! All clean.</i>", reply_markup=kb, parse_mode="HTML")
+            return ConversationHandler.END
+
+        for withdraw in pending_list[:5]: # Display up to 5 pending items
+            w_id = withdraw.get("id")
+            u_id = withdraw.get("user_id")
+            amount = withdraw.get("amount", 0.0)
+            method = withdraw.get("method", "bKash/Nagad")
+            number = withdraw.get("number", "N/A")
+
+            text = (
+                f"💸 <b>WITHDRAWAL REQUEST #{w_id}</b>\n"
+                f"━━━━━━━━━━━━━━━━━━━━━\n"
+                f"👤 <b>User ID:</b> <code>{u_id}</code>\n"
+                f"💵 <b>Amount:</b> ৳ <code>{amount:.2f}</code>\n"
+                f"🏦 <b>Method:</b> <code>{method}</code>\n"
+                f"📱 <b>Account No:</b> <code>{number}</code>"
+            )
+
+            buttons = [
+                [
+                    InlineKeyboardButton("✅ Approve Payout", callback_data=f"wd_approve_{w_id}"),
+                    InlineKeyboardButton("❌ Reject Request", callback_data=f"wd_reject_{w_id}"),
+                ]
+            ]
+            await query.message.reply_html(text, reply_markup=InlineKeyboardMarkup(buttons))
+        
+        kb = InlineKeyboardMarkup([[InlineKeyboardButton("🔙 Back to Admin Panel 🚀", callback_data="nav_admin_panel")]])
+        await query.message.reply_html("<i>End of pending list.</i>", reply_markup=kb)
+
+    elif data.startswith("wd_approve_"):
+        w_id = data.replace("wd_approve_", "")
+        if hasattr(db, 'update_withdrawal_status'):
+            db.update_withdrawal_status(w_id, "APPROVED")
+        await query.edit_message_text(f"✅ <b>Withdrawal #{w_id} Approved & Processed! ⚡</b>", parse_mode="HTML")
+
+    elif data.startswith("wd_reject_"):
+        w_id = data.replace("wd_reject_", "")
+        context.user_data["reject_withdraw_id"] = w_id
+        kb = InlineKeyboardMarkup([[InlineKeyboardButton("🔙 Cancel 🚀", callback_data="nav_admin_panel")]])
+        await query.edit_message_text(f"❌ Enter reason for rejecting Withdrawal #{w_id}:", reply_markup=kb, parse_mode="HTML")
+        return AWAIT_REJECT_REASON
+
+    # 7. User Ban / Unban Module
+    elif data == "admin_ban_mgmt":
+        kb = InlineKeyboardMarkup([[InlineKeyboardButton("🔙 Cancel 🚀", callback_data="nav_admin_panel")]])
+        text = "🚫 <b>User Suspension & Ban Center</b>\n\nPlease send the <b>User Telegram ID</b> you wish to Ban/Unban:"
+        await query.edit_message_text(text, reply_markup=kb, parse_mode="HTML")
+        return AWAIT_BAN_USER_ID
+
+    # 8. Mass Broadcast Setup
     elif data == "admin_broadcast":
         kb = InlineKeyboardMarkup([[InlineKeyboardButton("🔙 Cancel 🚀", callback_data="nav_admin_panel")]])
         text = "📢 <b>Mass Broadcast Engine 🚀</b>\n\nSend the message (Text/HTML allowed) that you want to broadcast to all registered users:"
         await query.edit_message_text(text, reply_markup=kb, parse_mode="HTML")
         return AWAIT_BROADCAST_MSG
 
-    # 7. Update Links Setup
+    # 9. Update Links Setup
     elif data == "admin_update_links":
         kb = InlineKeyboardMarkup([[InlineKeyboardButton("🔙 Cancel 🚀", callback_data="nav_admin_panel")]])
         text = "🔗 <b>Update Support Username</b>\n\nSend the new Support Bot Username (e.g. <code>@Infinity_X_Support_Bot</code>):"
         await query.edit_message_text(text, reply_markup=kb, parse_mode="HTML")
         return AWAIT_SUPPORT_BOT
 
-    # 8. Country Rates & Ranges Management Submenu
+    # 10. Country Rates & Ranges Management Submenu
     elif data == "admin_country_mgmt":
         buttons = [
             [InlineKeyboardButton("✏️ Change Country Rate ⚡", callback_data="admin_set_rate")],
@@ -188,7 +250,7 @@ async def admin_callback_router(update: Update, context: ContextTypes.DEFAULT_TY
         await query.edit_message_text("➕ Send country code and range prefix (e.g. <code>usa +1202</code>):", reply_markup=kb, parse_mode="HTML")
         return AWAIT_RANGE_PREFIX
 
-    # 9. System Analytics
+    # 11. System Analytics
     elif data == "admin_analytics":
         total_users = len(db.get_all_user_ids())
         kb = InlineKeyboardMarkup([[InlineKeyboardButton("🔙 Back 🚀", callback_data="nav_admin_panel")]])
@@ -200,14 +262,14 @@ async def admin_callback_router(update: Update, context: ContextTypes.DEFAULT_TY
         )
         await query.edit_message_text(text, reply_markup=kb, parse_mode="HTML")
 
-    # 10. Set VoltxSMS API Key Setup
+    # 12. Set VoltxSMS API Key Setup
     elif data == "admin_set_voltx_key":
         kb = InlineKeyboardMarkup([[InlineKeyboardButton("🔙 Cancel 🚀", callback_data="nav_admin_panel")]])
         text = "🔑 <b>Update VoltxSMS API Key / M-Token</b>\n\nSend your new VoltxSMS API Token (or Bearer <code>ey...</code>) below:"
         await query.edit_message_text(text, reply_markup=kb, parse_mode="HTML")
         return AWAIT_VOLTX_KEY
 
-    # 11. Balance Actions Callback (ADD / CUT)
+    # 13. Balance Actions Callback (ADD / CUT)
     elif data.startswith("bal_add_"):
         target_id = int(data.replace("bal_add_", ""))
         context.user_data["target_user_id"] = target_id
@@ -285,6 +347,36 @@ async def process_bal_cut(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     return ConversationHandler.END
 
 
+async def process_ban_user(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    text = update.message.text.strip()
+    if not text.isdigit():
+        await update.message.reply_html("❌ Invalid User ID! Send digits only.")
+        return AWAIT_BAN_USER_ID
+
+    target_id = int(text)
+    user_data = db.get_user(target_id)
+    is_banned = user_data.get("is_banned", 0) == 1 if user_data else False
+
+    new_status = 0 if is_banned else 1
+    if hasattr(db, 'set_user_ban_status'):
+        db.set_user_ban_status(target_id, new_status)
+
+    status_str = "🟢 UNBANNED" if is_banned else "🔴 BANNED"
+    await update.message.reply_html(f"✅ <b>User ID <code>{target_id}</code> status updated:</b> {status_str} ⚡")
+    return ConversationHandler.END
+
+
+async def process_reject_reason(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    reason = update.message.text.strip()
+    w_id = context.user_data.get("reject_withdraw_id")
+    
+    if hasattr(db, 'update_withdrawal_status'):
+        db.update_withdrawal_status(w_id, "REJECTED", reason=reason)
+        
+    await update.message.reply_html(f"❌ <b>Withdrawal #{w_id} Rejected.</b>\nReason: <i>{reason}</i>")
+    return ConversationHandler.END
+
+
 async def process_broadcast(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     broadcast_text = update.message.text
     user_ids = db.get_all_user_ids()
@@ -323,45 +415,17 @@ async def process_voltx_key(update: Update, context: ContextTypes.DEFAULT_TYPE) 
     return ConversationHandler.END
 
 
-async def cancel_admin_conversation(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
-    """Cancels ongoing input states and clears context data."""
-    context.user_data.clear()
-    if update.callback_query:
-        await update.callback_query.answer("Cancelled")
-        await update.callback_query.edit_message_text("❌ Action cancelled.", reply_markup=build_admin_main_keyboard())
-    else:
-        await update.message.reply_html("❌ Action cancelled.", reply_markup=build_admin_main_keyboard())
+async def process_country_rate(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    text = update.message.text.strip()
+    try:
+        country, rate = text.split()
+        if hasattr(db, 'set_country_rate'):
+            db.set_country_rate(country.lower(), float(rate))
+        await update.message.reply_html(f"✅ <b>Country Rate Updated!</b>\n<code>{country.upper()}</code> ➡️ ৳ <code>{float(rate):.2f}</code>")
+    except Exception:
+        await update.message.reply_html("❌ Invalid format! Use: <code>usa 15.5</code>")
+        return AWAIT_COUNTRY_RATE
     return ConversationHandler.END
 
 
-# ---------------------------------------------------------------------------
-# 🔌 HANDLER REGISTRATION
-# ---------------------------------------------------------------------------
-def register_admin_handlers(application) -> None:
-    """
-    Registers admin command, callbacks, and state machine conversation handlers to Application.
-    """
-    admin_conv_handler = ConversationHandler(
-        entry_points=[
-            CallbackQueryHandler(admin_callback_router, pattern="^(admin_|nav_admin_panel|toggle_switch_|bal_)")
-        ],
-        states={
-            AWAIT_USER_ID_FOR_BAL: [MessageHandler(filters.TEXT & ~filters.COMMAND, process_target_user_bal)],
-            AWAIT_BAL_ADD_AMOUNT: [MessageHandler(filters.TEXT & ~filters.COMMAND, process_bal_add)],
-            AWAIT_BAL_CUT_AMOUNT: [MessageHandler(filters.TEXT & ~filters.COMMAND, process_bal_cut)],
-            AWAIT_BROADCAST_MSG: [MessageHandler(filters.TEXT & ~filters.COMMAND, process_broadcast)],
-            AWAIT_SUPPORT_BOT: [MessageHandler(filters.TEXT & ~filters.COMMAND, process_support_link)],
-            AWAIT_VOLTX_KEY: [MessageHandler(filters.TEXT & ~filters.COMMAND, process_voltx_key)],
-        },
-        fallbacks=[
-            CallbackQueryHandler(cancel_admin_conversation, pattern="^nav_admin_panel$"),
-            CommandHandler("cancel", cancel_admin_conversation),
-        ],
-        per_chat=True,
-    )
-
-    # Register admin entry command and conversation router
-    application.add_handler(CommandHandler("admin", admin_command_entry))
-    application.add_handler(admin_conv_handler)
-    application.add_handler(CallbackQueryHandler(admin_callback_router, pattern="^(admin_|nav_admin_panel|toggle_switch_|bal_)"))
-    
+async def process_r
