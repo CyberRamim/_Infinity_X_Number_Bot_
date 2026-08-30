@@ -13,7 +13,7 @@ logger = logging.getLogger("NumberFlowEngine")
 # ==============================================================================
 def get_services_keyboard() -> InlineKeyboardMarkup:
     """
-    Generates inline keyboard with active services fetched directly from SQLite DB.
+    Generates dynamic inline keyboard with active services fetched directly from SQLite DB.
     """
     keyboard = InlineKeyboardMarkup(row_width=2)
     services = db.get_active_services()
@@ -45,7 +45,7 @@ def get_services_keyboard() -> InlineKeyboardMarkup:
 
 def get_countries_keyboard(service_code: str) -> InlineKeyboardMarkup:
     """
-    Generates inline keyboard for active countries with reward rates and flags.
+    Generates dynamic inline keyboard for active countries with reward rates and flags.
     """
     keyboard = InlineKeyboardMarkup(row_width=2)
     countries = db.get_active_countries()
@@ -79,7 +79,8 @@ async def cmd_get_number(message: types.Message):
     Initiates the number purchase flow by showing available services.
     """
     text = (
-        "<b>☎️ SELECT SERVICE & PLATFORM 🚀</b>\n\n"
+        "<b>☎️ SELECT SERVICE & PLATFORM 🚀</b>\n"
+        "━━━━━━━━━━━━━━━━━━━━━\n"
         "<i>👇 Choose the application you need the OTP verification for:</i>"
     )
     await message.answer(text, reply_markup=get_services_keyboard(), parse_mode="HTML")
@@ -90,9 +91,10 @@ async def callback_service_selected(query: types.CallbackQuery):
     """
     service_code = query.data.split("_")[1]
     text = (
-        f"<b>🌐 SELECT COUNTRY & REGION 🇧🇩🇺🇸</b>\n\n"
-        f"<i>Selected Service: <code>{service_code.upper()}</code> ✈️</i>\n"
-        f"<i>👇 Choose your target country below:</i>"
+        f"<b>🌐 SELECT COUNTRY & REGION 🇧🇩🇺🇸</b>\n"
+        f"━━━━━━━━━━━━━━━━━━━━━\n"
+        f"✨ <i>Selected Service:</i> <code>{service_code.upper()}</code> ✈️\n\n"
+        f"<i>👇 Choose your target country from below:</i>"
     )
     await query.message.edit_text(text, reply_markup=get_countries_keyboard(service_code), parse_mode="HTML")
     await query.answer()
@@ -102,7 +104,8 @@ async def callback_back_to_services(query: types.CallbackQuery):
     Returns user back to service selection menu cleanly.
     """
     text = (
-        "<b>☎️ SELECT SERVICE & PLATFORM 🚀</b>\n\n"
+        "<b>☎️ SELECT SERVICE & PLATFORM 🚀</b>\n"
+        "━━━━━━━━━━━━━━━━━━━━━\n"
         "<i>👇 Choose the application you need the OTP verification for:</i>"
     )
     await query.message.edit_text(text, reply_markup=get_services_keyboard(), parse_mode="HTML")
@@ -120,10 +123,11 @@ async def callback_country_selected(query: types.CallbackQuery):
     service_code = data_parts[1]
     country_code = data_parts[2]
 
-    # Loading animation feedback
+    # Dynamic loading animation feedback
     await query.message.edit_text(
-        "<b>🌀 Connecting to VoltxSMS Gateway...</b>\n\n"
-        "<i>⚡ Allocating a fresh phone number... Please wait!</i> ⏳",
+        "<b>🌀 CONNECTING TO VOLTXSMS GATEWAY...</b>\n"
+        "━━━━━━━━━━━━━━━━━━━━━\n"
+        "<i>⚡ Allocating a fresh high-speed phone number... Please wait!</i> ⏳",
         parse_mode="HTML"
     )
 
@@ -137,8 +141,9 @@ async def callback_country_selected(query: types.CallbackQuery):
     if not result.get("success"):
         error_msg = result.get("message", "No stock available across ranges.")
         await query.message.edit_text(
-            f"<b>❌ Number Allocation Failed!</b>\n\n"
-            f"<i>Reason: {error_msg}</i>\n\n"
+            f"<b>❌ NUMBER ALLOCATION FAILED!</b>\n"
+            f"━━━━━━━━━━━━━━━━━━━━━\n"
+            f"⚠️ <i>Reason: {error_msg}</i>\n\n"
             f"<i>🔄 Please try again later or choose another country.</i>",
             reply_markup=get_services_keyboard(),
             parse_mode="HTML"
@@ -170,10 +175,12 @@ async def callback_country_selected(query: types.CallbackQuery):
             db.update_user_balance(user_id, reward, operation="ADD")
 
             success_caption = (
-                f"<b>🎉 OTP RECEIVED SUCCESSFULLY! 🚀</b>\n\n"
+                f"<b>🎉 OTP RECEIVED SUCCESSFULLY! 🚀</b>\n"
+                f"━━━━━━━━━━━━━━━━━━━━━\n"
                 f"📱 <b>Number:</b> <code>{phone_number}</code>\n"
                 f"🔑 <b>OTP Code:</b> <code>{otp_code}</code> 🎯\n"
-                f"💵 <b>Reward Added:</b> ৳{reward:.2f}\n\n"
+                f"💵 <b>Reward Credited:</b> ৳{reward:.2f}\n"
+                f"━━━━━━━━━━━━━━━━━━━━━\n"
                 f"<i>✨ Tap code above to copy! Powered by VoltxSMS.</i>"
             )
             
@@ -193,7 +200,8 @@ async def callback_country_selected(query: types.CallbackQuery):
         if timer_str != last_timer_str:
             last_timer_str = timer_str
             active_caption = (
-                f"<b>☎️ ACTIVE NUMBER SESSION ⏳</b>\n\n"
+                f"<b>☎️ ACTIVE NUMBER SESSION ⏳</b>\n"
+                f"━━━━━━━━━━━━━━━━━━━━━\n"
                 f"📱 <b>Number:</b> <code>{phone_number}</code>\n"
                 f"🌐 <b>Country:</b> <b>{country_code.upper()}</b> | Range: <code>{used_range}</code>\n"
                 f"✈️ <b>Service:</b> <b>{service_code.upper()}</b>\n\n"
@@ -214,8 +222,9 @@ async def callback_country_selected(query: types.CallbackQuery):
 
     # Session Expired
     await query.message.edit_text(
-        "<b>⌛ Session Expired!</b>\n\n"
-        "<i>The window for this number has expired. No OTP was received.</i>",
+        "<b>⌛ SESSION EXPIRED!</b>\n"
+        "━━━━━━━━━━━━━━━━━━━━━\n"
+        "<i>The window for this number has expired. No OTP was received within the allocated time.</i>",
         reply_markup=get_services_keyboard(),
         parse_mode="HTML"
     )
@@ -234,7 +243,9 @@ async def cancel_order_callback(query: types.CallbackQuery):
         logger.warning(f"Failed to send cancel to API: {e}")
 
     await query.message.edit_text(
-        "<b>❌ Order Cancelled Successfully!</b>\n\n<i>Your session has been terminated.</i>",
+        "<b>❌ ORDER CANCELLED SUCCESSFULLY!</b>\n"
+        "━━━━━━━━━━━━━━━━━━━━━\n"
+        "<i>Your active number session has been terminated safely.</i>",
         reply_markup=get_services_keyboard(),
         parse_mode="HTML"
     )
@@ -250,7 +261,7 @@ async def cancel_flow_callback(query: types.CallbackQuery):
 
 def register_number_flow_handlers(dp: Dispatcher):
     """
-    Registers all handlers cleanly in the Dispatcher.
+    Registers all handlers cleanly into the Dispatcher.
     """
     dp.register_message_handler(cmd_get_number, lambda m: m.text == "☎️ Get Number")
     dp.register_callback_query_handler(callback_service_selected, lambda c: c.data.startswith("srv_"))
@@ -259,4 +270,4 @@ def register_number_flow_handlers(dp: Dispatcher):
     dp.register_callback_query_handler(cancel_flow_callback, lambda c: c.data == "cancel_flow")
     dp.register_callback_query_handler(cmd_get_number, lambda c: c.data == "restart_number_flow")
     dp.register_callback_query_handler(callback_back_to_services, lambda c: c.data == "back_to_services")
-            
+    
