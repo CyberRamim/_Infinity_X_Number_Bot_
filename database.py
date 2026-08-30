@@ -46,7 +46,7 @@ class Database:
         conn.execute("PRAGMA synchronous=NORMAL;")
         return conn
 
-    def _ensure_json_files((self) -> None:
+    def _ensure_json_files(self) -> None:
         """Ensures JSON database files exist with valid initial structure for hybrid access."""
         json_files = [USERS_JSON, PAID_SMS_JSON, WITHDRAW_JSON, DATARANGE_JSON, BANNED_JSON, STATS_JSON]
         for file_path in json_files:
