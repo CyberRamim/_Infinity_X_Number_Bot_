@@ -94,7 +94,8 @@ async def middleware_check(update: Update, context: ContextTypes.DEFAULT_TYPE) -
 
     if unjoined_channels:
         text = (
-            "<b>📢 Force Join Required! ✨</b>\n\n"
+            "<b>📢 FORCE JOIN REQUIRED! ✨</b>\n"
+            "━━━━━━━━━━━━━━━━━━━━━\n"
             "<i>To unlock full access to numbers, OTPs, and features, you must join our official channels first!</i> 🚀\n\n"
             "👇 <b>Click the channel buttons below to join, then click 'Verify & Join Complete'!</b>"
         )
@@ -126,11 +127,12 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
     user_name = user.first_name if user else "Valued User"
     
     welcome_text = (
-        f"👋 <b>Welcome ❄️ —͟͟͞͞𖣘 {user_name}!</b>\n\n"
-        f"🤖 <b>Infinity X Number Bot</b>-এ আপনাকে স্বাগতম! ⚡\n\n"
+        f"👋 <b>WELCOME ❄️ —͟͟͞͞𖣘 {user_name}!</b>\n"
+        f"━━━━━━━━━━━━━━━━━━━━━\n"
+        f"🤖 <b>Infinity X Premier SMS Engine</b>-এ আপনাকে স্বাগতম! ⚡\n\n"
         f"এখানে আপনি খুব সহজেই পাবেন:\n"
         f"🔹 <b>Virtual Numbers:</b> USA, BD এবং বিশ্বব্যাপী সব দেশের নম্বর।\n"
-        f"🔹 <b>Live OTP Receiver:</b> দ্রুততম সময়ে লাইভ ওটিপি রিসিভ সুবিধা।\n"
+        f"🔹 <b>Live OTP Receiver:</b> দ্রুততম সময়ে লাইভ ওটিপি রিসিভ সুবিধা (1.5s Fast Loop)।\n"
         f"🔹 <b>2FA Code Generator:</b> ইনস্ট্যান্ট সিকিউর টোকেন জেনারেটর।\n\n"
         f"👇 <i>নিচের কন্ট্রোল প্যানেল থেকে আপনার প্রয়োজনীয় সেবাটি বেছে নিন:</i>"
     )
@@ -161,7 +163,8 @@ async def force_join_verify_callback(update: Update, context: ContextTypes.DEFAU
             await context.bot.send_message(
                 chat_id=update.effective_chat.id,
                 text=(
-                    "<b>✅ Verification Successful! ✨</b>\n\n"
+                    "<b>✅ VERIFICATION SUCCESSFUL! ✨</b>\n"
+                    "━━━━━━━━━━━━━━━━━━━━━\n"
                     "<i>Congratulations! You now have full access to all bot services and tools.</i> 🚀"
                 ),
                 reply_markup=kb.main_menu_reply_keyboard(),
@@ -202,7 +205,8 @@ async def user_menu_text_router(update: Update, context: ContextTypes.DEFAULT_TY
             countries = db.get_active_countries()
             markup = kb.country_selection_keyboard(countries)
             await update.message.reply_html(
-                "🌐 <b>Select Available Country ⚡</b>\n\n"
+                "🌐 <b>SELECT AVAILABLE COUNTRY ⚡</b>\n"
+                "━━━━━━━━━━━━━━━━━━━━━\n"
                 "<i>Choose a target country to fetch dynamic virtual numbers:</i>",
                 reply_markup=markup
             )
@@ -222,13 +226,13 @@ async def user_menu_text_router(update: Update, context: ContextTypes.DEFAULT_TY
             total_orders = 0
         
         acc_text = (
-            f"👤 <b>USER PROFILE DASHBOARD 📊</b>\n\n"
+            f"👤 <b>USER PROFILE DASHBOARD 📊</b>\n"
+            f"━━━━━━━━━━━━━━━━━━━━━\n"
             f"🆔 <b>User ID:</b> <code>{user.id}</code>\n"
             f"👤 <b>Name:</b> {user.full_name}\n"
-            f"━━━━━━━━━━━━━━━━━━━\n"
-            f"💰 <b>Current Balance:</b> <b>৳ {balance:.3f} BDT</b> ৳\n"
+            f"💰 <b>Current Balance:</b> <b>৳ {balance:.2f} BDT</b> ৳\n"
             f"📱 <b>Total Orders:</b> <code>{total_orders}</code> 📦\n"
-            f"━━━━━━━━━━━━━━━━━━━\n\n"
+            f"━━━━━━━━━━━━━━━━━━━━━\n"
             f"<i>💡 Keep receiving OTPs to build up your account earnings!</i> 🚀"
         )
         await update.message.reply_html(acc_text)
@@ -251,9 +255,10 @@ async def user_menu_text_router(update: Update, context: ContextTypes.DEFAULT_TY
             balance = 0.0
         
         text_out = (
-            f"<b>💰 BALANCE WITHDRAWAL CENTER 💵</b>\n\n"
-            f"📊 <b>Your Balance:</b> ৳ <code>{balance:.3f}</code> BDT\n"
-            f"🎯 <b>Minimum Withdrawal:</b> ৳ <code>50.000</code> BDT\n\n"
+            f"<b>💰 BALANCE WITHDRAWAL CENTER 💵</b>\n"
+            f"━━━━━━━━━━━━━━━━━━━━━\n"
+            f"📊 <b>Your Balance:</b> ৳ <code>{balance:.2f}</code> BDT\n"
+            f"🎯 <b>Minimum Withdrawal:</b> ৳ <code>50.00</code> BDT\n\n"
             f"<i> Contact support below to place your withdrawal payout request!</i>"
         )
         await update.message.reply_html(text_out, reply_markup=kb.support_keyboard())
@@ -286,7 +291,8 @@ async def user_menu_text_router(update: Update, context: ContextTypes.DEFAULT_TY
             
         markup = kb.support_keyboard(support_bot=support_bot)
         await update.message.reply_html(
-            "<b>☎️ OFFICIAL SUPPORT & UPDATES CENTER 🛡️</b>\n\n"
+            "<b>☎️ OFFICIAL SUPPORT & UPDATES CENTER 🛡️</b>\n"
+            "━━━━━━━━━━━━━━━━━━━━━\n"
             "<i>Need quick help, balance topup, or live OTP group updates? Click below:</i>",
             reply_markup=markup
         )
@@ -305,7 +311,7 @@ async def universal_callback_router(update: Update, context: ContextTypes.DEFAUL
     data = query.data or ""
 
     # Skip admin panel specific callbacks to allow conversation handlers to capture them
-    if data.startswith(("admin_", "toggle_switch_", "bal_")):
+    if data.startswith(("admin_", "toggle_switch_", "bal_", "wd_")):
         return
 
     await query.answer()
@@ -321,7 +327,8 @@ async def universal_callback_router(update: Update, context: ContextTypes.DEFAUL
         markup = kb.country_selection_keyboard(countries)
         if query.message:
             await query.message.edit_text(
-                "🌐 <b>Select Available Country ⚡</b>\n\n"
+                "🌐 <b>SELECT AVAILABLE COUNTRY ⚡</b>\n"
+                "━━━━━━━━━━━━━━━━━━━━━\n"
                 "<i>Choose a country to get instant virtual numbers:</i>",
                 reply_markup=markup,
                 parse_mode="HTML"
@@ -334,7 +341,8 @@ async def universal_callback_router(update: Update, context: ContextTypes.DEFAUL
         markup = kb.service_selection_keyboard(services, country_code)
         if query.message:
             await query.message.edit_text(
-                f"📱 <b>Select Desired Service for [{country_code}] 🎯:</b>\n\n"
+                f"📱 <b>Select Desired Service for [{country_code}] 🎯:</b>\n"
+                f"━━━━━━━━━━━━━━━━━━━━━\n"
                 f"<i>Choose the application you want to receive OTP for:</i>",
                 reply_markup=markup,
                 parse_mode="HTML"
@@ -349,13 +357,14 @@ async def universal_callback_router(update: Update, context: ContextTypes.DEFAUL
             
             user = update.effective_user
             if query.message:
-                await query.message.edit_text("🔄 <i>Requesting live number from VoltxSMS API... Please wait...</i> ⚡", parse_mode="HTML")
+                await query.message.edit_text("🌀 <i>Connecting to VoltxSMS Gateway... Requesting live number...</i> ⚡", parse_mode="HTML")
             
             res = await voltx_api.get_number(country_code, service_key)
             
             if res.get("success"):
                 order_id = res["order_id"]
                 phone_num = res["phone_number"]
+                used_range = res.get("used_range", "Standard")
                 
                 # Register Active Order in Memory Tracker
                 otp_handler.register_active_order(
@@ -368,16 +377,18 @@ async def universal_callback_router(update: Update, context: ContextTypes.DEFAUL
                 )
                 
                 card_text = (
-                    f"📱 <b>NUMBER RESERVED SUCCESSFULLY! ✨</b>\n\n"
-                    f"📞 <b>Phone Number:</b> <code>{phone_num}</code>\n"
-                    f"🌍 <b>Country Code:</b> <code>{country_code}</code>\n"
+                    f"☎️ <b>NUMBER RESERVED SUCCESSFULLY! ✨</b>\n"
+                    f"━━━━━━━━━━━━━━━━━━━━━\n"
+                    f"📱 <b>Phone Number:</b> <code>{phone_num}</code>\n"
+                    f"🌐 <b>Country Code:</b> <code>{country_code}</code> | Range: <code>{used_range}</code>\n"
                     f"🆔 <b>Order ID:</b> <code>{order_id}</code>\n\n"
-                    f"⏳ <i>Waiting for OTP... Server is auto-polling for incoming messages!</i> 🎯"
+                    f"⏱️ <i>Waiting for OTP... 20-Worker engine is auto-polling (1.5s loop)!</i> 🎯"
                 )
                 markup = kb.active_number_keyboard(order_id, country_code)
                 if query.message:
                     msg = await query.message.edit_text(card_text, reply_markup=markup, parse_mode="HTML")
                     
+                    # Push task to 20-Worker Queue
                     await otp_handler.start_otp_polling(
                         order_id=order_id,
                         chat_id=msg.chat_id,
@@ -385,10 +396,12 @@ async def universal_callback_router(update: Update, context: ContextTypes.DEFAUL
                         context=context
                     )
             else:
-                error_msg = res.get("error", "Failed to fetch number from provider!")
+                error_msg = res.get("message", res.get("error", "No stock available across ranges."))
                 if query.message:
                     await query.message.edit_text(
-                        f"<b>❌ Order Request Failed!</b>\n\n<code>{error_msg}</code>",
+                        f"<b>❌ Order Request Failed!</b>\n"
+                        f"━━━━━━━━━━━━━━━━━━━━━\n"
+                        f"⚠️ <i>Reason: {error_msg}</i>",
                         reply_markup=kb.back_button("nav_get_number"),
                         parse_mode="HTML"
                     )
@@ -397,7 +410,7 @@ async def universal_callback_router(update: Update, context: ContextTypes.DEFAUL
 # 🎯 DUMMY WEB SERVER FOR RENDER PORT SCANNING
 # =============================================================================
 async def handle_ping(request):
-    return web.Response(text="Infinity X Bot Engine is Alive & Operational 🚀")
+    return web.Response(text="Infinity X Premier Engine is Alive & Operational 🚀")
 
 async def start_dummy_server(app: Application):
     try:
@@ -417,7 +430,7 @@ async def start_dummy_server(app: Application):
 # =============================================================================
 def main() -> None:
     """
-    Boots up Telegram Application instance, attaches handlers, and starts Long Polling.
+    Boots up Telegram Application instance, attaches handlers, initializes 20-Worker Queue, and starts Long Polling.
     """
     logger.info("🚀 Starting Master Infinity X Telegram Number Bot Engine...")
 
@@ -428,11 +441,18 @@ def main() -> None:
     # Build Telegram Bot Application
     app = ApplicationBuilder().token(BOT_TOKEN).build()
 
-    # Attach Web Server on Startup for Render compatibility
+    # Lifecycle Hooks: Startup and Graceful Shutdown
     async def post_init(application: Application):
         await start_dummy_server(application)
+        # Start 20-Worker Async OTP Queue
+        await otp_handler.start_workers(application)
+
+    async def post_stop(application: Application):
+        # Stop 20-Worker Async OTP Queue
+        await otp_handler.stop_workers()
 
     app.post_init = post_init
+    app.post_stop = post_stop
 
     # 1. Register Admin Module Handlers FIRST
     try:
@@ -457,4 +477,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-    
+        
