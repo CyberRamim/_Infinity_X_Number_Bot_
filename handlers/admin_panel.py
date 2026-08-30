@@ -428,4 +428,48 @@ async def process_country_rate(update: Update, context: ContextTypes.DEFAULT_TYP
     return ConversationHandler.END
 
 
-async def process_r
+async def process_range_prefix(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    text = update.message.text.strip()
+    try:
+        parts = text.split()
+        country_code = parts[0].lower()
+        prefix = parts[1]
+        db.add_country_range(country_code, prefix)
+        await update.message.reply_html(f"✅ <b>Range Prefix Added!</b>\nCountry: <code>{country_code.upper()}</code> ➡️ Prefix: <code>{prefix}</code>")
+    except Exception:
+        await update.message.reply_html("❌ Invalid format! Use: <code>usa +1202</code>")
+        return AWAIT_RANGE_PREFIX
+    return ConversationHandler.END
+
+
+# ---------------------------------------------------------------------------
+# 🛠️ ADMIN HANDLER REGISTRATION ENTRY POINT
+# ---------------------------------------------------------------------------
+def register_admin_handlers(app) -> None:
+    """Registers the Admin ConversationHandler with the Telegram Application."""
+    admin_conv_handler = ConversationHandler(
+        entry_points=[
+            CommandHandler("admin", admin_command_entry),
+            CallbackQueryHandler(admin_callback_router, pattern="^admin_")
+        ],
+        states={
+            AWAIT_USER_ID_FOR_BAL: [MessageHandler(filters.TEXT & (~filters.COMMAND), process_target_user_bal)],
+            AWAIT_BAL_ADD_AMOUNT: [MessageHandler(filters.TEXT & (~filters.COMMAND), process_bal_add)],
+            AWAIT_BAL_CUT_AMOUNT: [MessageHandler(filters.TEXT & (~filters.COMMAND), process_bal_cut)],
+            AWAIT_BROADCAST_MSG: [MessageHandler(filters.TEXT & (~filters.COMMAND), process_broadcast)],
+            AWAIT_SUPPORT_BOT: [MessageHandler(filters.TEXT & (~filters.COMMAND), process_support_link)],
+            AWAIT_VOLTX_KEY: [MessageHandler(filters.TEXT & (~filters.COMMAND), process_voltx_key)],
+            AWAIT_COUNTRY_RATE: [MessageHandler(filters.TEXT & (~filters.COMMAND), process_country_rate)],
+            AWAIT_RANGE_PREFIX: [MessageHandler(filters.TEXT & (~filters.COMMAND), process_range_prefix)],
+            AWAIT_BAN_USER_ID: [MessageHandler(filters.TEXT & (~filters.COMMAND), process_ban_user)],
+            AWAIT_REJECT_REASON: [MessageHandler(filters.TEXT & (~filters.COMMAND), process_reject_reason)],
+        },
+        fallbacks=[
+            CallbackQueryHandler(admin_callback_router, pattern="^nav_admin_panel$"),
+            CommandHandler("admin", admin_command_entry)
+        ],
+        allow_reentry=True
+    )
+    
+    app.add_handler(admin_conv_handler)
+    app.add_handler(CallbackQueryHandler(admin_callback_router, pattern="^(toggle_switch_|wd_|bal_)"))
