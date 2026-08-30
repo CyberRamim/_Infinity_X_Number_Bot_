@@ -22,15 +22,47 @@ logger = logging.getLogger("OTPHandlerEngine")
 class OTPHandler:
     """
     =============================================================================
-    🚀 MASTER OTP POLLING, USER CREDITING & GROUP FORWARDING ENGINE
-    Handles Active Order Reservations, Background Async Polling, Dynamic
-    Wallet Balance Crediting, User Alerts, and Automatic Telegram Group Broadcasts.
+    🚀 MASTER HIGH-PERFORMANCE MULTI-WORKER OTP POLLING ENGINE
+    Uses a 20-Worker Async Queue & 1.5s High-Frequency Background Polling Loop.
+    Handles Active Order Reservations, Dynamic Wallet Crediting, User Alerts,
+    and Automated Telegram Central Group Broadcasts effortlessly.
     =============================================================================
     """
 
-    def __init__(self):
+    def __init__(self, num_workers: int = 20):
         # In-memory session tracking for active orders
         self.active_orders: Dict[str, Dict[str, Any]] = {}
+        
+        # 20-Worker Async Task Queue System
+        self.queue: asyncio.Queue = asyncio.Queue()
+        self.num_workers = num_workers
+        self.workers: List[asyncio.Task] = []
+        self._is_running = False
+
+    async def start_workers(self, context: ContextTypes.DEFAULT_TYPE) -> None:
+        """
+        Initializes the 20 background async workers to process OTP tasks from queue.
+        """
+        if self._is_running:
+            return
+        
+        self._is_running = True
+        for i in range(self.num_workers):
+            worker_task = asyncio.create_task(self._worker_loop(i + 1, context))
+            self.workers.append(worker_task)
+        
+        logger.info(f"⚡ Started {self.num_workers} High-Speed Background OTP Worker Tasks.")
+
+    async def stop_workers(self) -> None:
+        """
+        Gracefully cancels all background worker tasks during shutdown.
+        """
+        self._is_running = False
+        for task in self.workers:
+            task.cancel()
+        await asyncio.gather(*self.workers, return_exceptions=True)
+        self.workers.clear()
+        logger.info("🛑 All OTP Worker tasks stopped gracefully.")
 
     def register_active_order(
         self,
@@ -53,7 +85,7 @@ class OTPHandler:
             "reward_amount": float(reward_amount),
             "status": "WAITING",
             "otp_code": None,
-            "polling_task": None
+            "created_at": asyncio.get_event_loop().time()
         }
         self.active_orders[str(order_id)] = order_data
         logger.info(f"📲 Order Registered | ID: {order_id} | User: {user_id} | Phone: {phone_number}")
@@ -67,28 +99,53 @@ class OTPHandler:
         context: ContextTypes.DEFAULT_TYPE
     ) -> None:
         """
-        Spawns background async polling loop for newly registered order.
+        Pushes a new OTP verification job into the 20-worker queue for processing.
         """
+        # Ensure workers are active
+        if not self._is_running:
+            await self.start_workers(context)
+
         order_key = str(order_id)
-        order = self.active_orders.get(order_key)
-        if not order:
+        if order_key not in self.active_orders:
             logger.error(f"❌ Order ID {order_key} not found in active order tracker.")
             return
 
-        task = asyncio.create_task(
-            self._polling_loop(order_key, chat_id, message_id, context)
-        )
-        order["polling_task"] = task
+        task_payload = {
+            "order_id": order_key,
+            "chat_id": chat_id,
+            "message_id": message_id
+        }
+        await self.queue.put(task_payload)
+        logger.info(f"📥 Order {order_key} queued for worker processing.")
 
-    async def _polling_loop(
+    async def _worker_loop(self, worker_id: int, context: ContextTypes.DEFAULT_TYPE) -> None:
+        """
+        Worker consumer loop handling queue items with 1.5s high-frequency polling.
+        """
+        while self._is_running:
+            try:
+                task_payload = await self.queue.get()
+                order_id = task_payload["order_id"]
+                chat_id = task_payload["chat_id"]
+                message_id = task_payload["message_id"]
+
+                await self._process_otp_polling(order_id, chat_id, message_id, context, worker_id)
+                self.queue.task_done()
+            except asyncio.CancelledError:
+                break
+            except Exception as e:
+                logger.error(f"❌ Worker-{worker_id} Exception: {e}")
+
+    async def _process_otp_polling(
         self,
         order_id: str,
         chat_id: int,
         message_id: int,
-        context: ContextTypes.DEFAULT_TYPE
+        context: ContextTypes.DEFAULT_TYPE,
+        worker_id: int
     ) -> None:
         """
-        Asynchronous polling loop executing every 4 seconds until OTP arrives or timeout occurs.
+        Ultra-fast 1.5-second polling loop execution for individual orders.
         """
         order = self.active_orders.get(order_id)
         if not order:
@@ -100,19 +157,19 @@ class OTPHandler:
         service_key = order["service_key"]
         reward_amount = order["reward_amount"]
 
-        elapsed_seconds = 0
-        poll_interval = 4
+        elapsed_seconds = 0.0
+        poll_interval = 1.5  # ⚡ High-speed 1.5s background polling loop
 
         try:
             while elapsed_seconds < OTP_WAIT_TIMEOUT:
                 await asyncio.sleep(poll_interval)
                 elapsed_seconds += poll_interval
 
-                # Poll VoltxSMS API
+                # Poll VoltxSMS API gateway
                 try:
                     api_res = await voltx_api.check_otp(order_id)
                 except Exception as api_err:
-                    logger.error(f"⚠️ API Polling error for order {order_id}: {api_err}")
+                    logger.error(f"⚠️ [Worker-{worker_id}] API Polling error for order {order_id}: {api_err}")
                     continue
 
                 if api_res.get("success") and api_res.get("status") == "RECEIVED":
@@ -120,7 +177,7 @@ class OTPHandler:
                     order["status"] = "COMPLETED"
                     order["otp_code"] = otp_code
 
-                    logger.info(f"🎉 OTP Received for Order {order_id}: {otp_code} ✨")
+                    logger.info(f"🎉 [Worker-{worker_id}] OTP Received for Order {order_id}: {otp_code} ✨")
 
                     # 1. Update User Balance in Database
                     try:
@@ -185,14 +242,14 @@ class OTPHandler:
                     break
 
                 elif not api_res.get("success") and api_res.get("status") == "EXPIRED":
-                    logger.warning(f"⚠️ Order {order_id} expired or canceled on server end.")
+                    logger.warning(f"⚠️ [Worker-{worker_id}] Order {order_id} expired or canceled on server end.")
                     order["status"] = "EXPIRED"
                     await self._notify_order_expired(chat_id, message_id, context)
                     break
 
             if elapsed_seconds >= OTP_WAIT_TIMEOUT and order.get("status") == "WAITING":
                 order["status"] = "TIMEOUT"
-                logger.info(f"⌛ Order {order_id} timed out. Releasing reservation.")
+                logger.info(f"⌛ [Worker-{worker_id}] Order {order_id} timed out. Releasing reservation.")
                 try:
                     await voltx_api.cancel_number(order_id)
                 except Exception as cancel_err:
@@ -200,10 +257,8 @@ class OTPHandler:
                     
                 await self._notify_order_expired(chat_id, message_id, context)
 
-        except asyncio.CancelledError:
-            logger.info(f"🛑 Polling Task Canceled for Order: {order_id}")
         except Exception as general_err:
-            logger.error(f"❌ Unexpected error in OTP polling loop: {general_err}")
+            logger.error(f"❌ [Worker-{worker_id}] Error in OTP polling loop: {general_err}")
         finally:
             # Cleanup active memory tracking safely
             if order_id in self.active_orders:
@@ -326,5 +381,5 @@ class OTPHandler:
         return phone
 
 # Export Singleton Instance
-otp_handler = OTPHandler()
+otp_handler = OTPHandler(num_workers=20)
         
