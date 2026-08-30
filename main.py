@@ -95,16 +95,16 @@ async def middleware_check(update: Update, context: ContextTypes.DEFAULT_TYPE) -
     if unjoined_channels:
         text = (
             "<b>📢 Force Join Required! ✨</b>\n\n"
-            "<i>To unlock full access to numbers, OTPs, and features, you must join our official channels first!</i>\n\n"
+            "<i>To unlock full access to numbers, OTPs, and features, you must join our official channels first!</i> 🚀\n\n"
             "👇 <b>Click the channel buttons below to join, then click 'Verify & Join Complete'!</b>"
         )
         markup = kb.force_join_keyboard(unjoined_channels)
         
         try:
             if update.message:
-                await update.message.reply_text(text, reply_markup=markup, parse_mode="HTML")
-            elif update.callback_query:
-                await update.callback_query.message.reply_text(text, reply_markup=markup, parse_mode="HTML")
+                await update.message.reply_html(text, reply_markup=markup)
+            elif update.callback_query and update.callback_query.message:
+                await update.callback_query.message.reply_html(text, reply_markup=markup)
         except Exception as err:
             logger.error(f"❌ Error sending force join alert: {err}")
             
@@ -137,7 +137,7 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
     markup = kb.main_menu_reply_keyboard()
     
     if update.message:
-        await update.message.reply_text(welcome_text, reply_markup=markup, parse_mode="HTML")
+        await update.message.reply_html(welcome_text, reply_markup=markup)
 
 async def force_join_verify_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """
@@ -152,16 +152,21 @@ async def force_join_verify_callback(update: Update, context: ContextTypes.DEFAU
     is_joined = await middleware_check(update, context)
     if is_joined:
         try:
-            await query.message.delete()
+            if query.message:
+                await query.message.delete()
         except Exception:
             pass
             
-        await query.message.reply_text(
-            "<b>✅ Verification Successful! ✨</b>\n\n"
-            "<i>Congratulations! You now have full access to all bot services and tools.</i> 🚀",
-            reply_markup=kb.main_menu_reply_keyboard(),
-            parse_mode="HTML"
-        )
+        if update.effective_chat:
+            await context.bot.send_message(
+                chat_id=update.effective_chat.id,
+                text=(
+                    "<b>✅ Verification Successful! ✨</b>\n\n"
+                    "<i>Congratulations! You now have full access to all bot services and tools.</i> 🚀"
+                ),
+                reply_markup=kb.main_menu_reply_keyboard(),
+                parse_mode="HTML"
+            )
 
 # =============================================================================
 # 📱 USER REPLY KEYBOARD TEXT ROUTER
@@ -183,9 +188,8 @@ async def user_menu_text_router(update: Update, context: ContextTypes.DEFAULT_TY
         if user.id in ADMIN_IDS:
             db.set_setting("voltx_api_key", text)
             context.user_data["awaiting_api_key"] = False
-            await update.message.reply_text(
-                f"<b>✅ VoltxSMS API Key updated successfully! 🎉</b>\n\n🔑 <b>New Token:</b> <code>{text}</code>",
-                parse_mode="HTML"
+            await update.message.reply_html(
+                f"<b>✅ VoltxSMS API Key updated successfully! 🎉</b>\n\n🔑 <b>New Token:</b> <code>{text}</code>"
             )
             return
 
@@ -197,22 +201,21 @@ async def user_menu_text_router(update: Update, context: ContextTypes.DEFAULT_TY
         try:
             countries = db.get_active_countries()
             markup = kb.country_selection_keyboard(countries)
-            await update.message.reply_text(
+            await update.message.reply_html(
                 "🌐 <b>Select Available Country ⚡</b>\n\n"
                 "<i>Choose a target country to fetch dynamic virtual numbers:</i>",
-                reply_markup=markup,
-                parse_mode="HTML"
+                reply_markup=markup
             )
         except Exception as e:
             logger.error(f"Error fetching countries: {e}")
-            await update.message.reply_text("❌ <b>Failed to load country list!</b> Please try again shortly.", parse_mode="HTML")
+            await update.message.reply_html("❌ <b>Failed to load country list!</b> Please try again shortly.")
 
     # 2. My Account Handler
     elif "My Account" in text or "👤" in text:
         try:
             user_data = db.register_or_get_user(user.id, user.username, user.first_name) or {}
-            balance = user_data.get("balance", 0.0)
-            total_orders = user_data.get("total_orders", 0)
+            balance = float(user_data.get("balance", 0.0))
+            total_orders = int(user_data.get("total_orders", 0))
         except Exception as e:
             logger.error(f"Error reading user profile: {e}")
             balance = 0.0
@@ -228,7 +231,7 @@ async def user_menu_text_router(update: Update, context: ContextTypes.DEFAULT_TY
             f"━━━━━━━━━━━━━━━━━━━\n\n"
             f"<i>💡 Keep receiving OTPs to build up your account earnings!</i> 🚀"
         )
-        await update.message.reply_text(acc_text, parse_mode="HTML")
+        await update.message.reply_html(acc_text)
 
     # 3. Withdrawal Handler
     elif "Withdrawal" in text or "💰" in text:
@@ -238,12 +241,12 @@ async def user_menu_text_router(update: Update, context: ContextTypes.DEFAULT_TY
             withdraw_enabled = True
 
         if not withdraw_enabled:
-            await update.message.reply_text("🔴 <b>Withdrawals are currently undergoing maintenance!</b>", parse_mode="HTML")
+            await update.message.reply_html("🔴 <b>Withdrawals are currently undergoing maintenance!</b>")
             return
 
         try:
             user_data = db.register_or_get_user(user.id, user.username, user.first_name) or {}
-            balance = user_data.get("balance", 0.0)
+            balance = float(user_data.get("balance", 0.0))
         except Exception:
             balance = 0.0
         
@@ -253,7 +256,7 @@ async def user_menu_text_router(update: Update, context: ContextTypes.DEFAULT_TY
             f"🎯 <b>Minimum Withdrawal:</b> ৳ <code>50.000</code> BDT\n\n"
             f"<i> Contact support below to place your withdrawal payout request!</i>"
         )
-        await update.message.reply_text(text_out, reply_markup=kb.support_keyboard(), parse_mode="HTML")
+        await update.message.reply_html(text_out, reply_markup=kb.support_keyboard())
 
     # 4. 2FA Code Generator Handler
     elif "2FA" in text or "🛡️" in text:
@@ -262,10 +265,9 @@ async def user_menu_text_router(update: Update, context: ContextTypes.DEFAULT_TY
         
         session = two_fa_engine.create_2fa_session(user.id, token_dummy, totp_dummy)
         
-        msg = await update.message.reply_text(
+        msg = await update.message.reply_html(
             two_fa_engine._build_2fa_text(totp_dummy, session["remaining_seconds"]),
-            reply_markup=kb.two_fa_countdown_keyboard(session["remaining_seconds"], token_dummy),
-            parse_mode="HTML"
+            reply_markup=two_fa_engine._build_2fa_keyboard(session["remaining_seconds"], token_dummy)
         )
         
         await two_fa_engine.start_live_countdown(
@@ -283,11 +285,10 @@ async def user_menu_text_router(update: Update, context: ContextTypes.DEFAULT_TY
             support_bot = DEFAULT_SUPPORT_BOT
             
         markup = kb.support_keyboard(support_bot=support_bot)
-        await update.message.reply_text(
+        await update.message.reply_html(
             "<b>☎️ OFFICIAL SUPPORT & UPDATES CENTER 🛡️</b>\n\n"
             "<i>Need quick help, balance topup, or live OTP group updates? Click below:</i>",
-            reply_markup=markup,
-            parse_mode="HTML"
+            reply_markup=markup
         )
 
 # =============================================================================
@@ -301,35 +302,43 @@ async def universal_callback_router(update: Update, context: ContextTypes.DEFAUL
     if not query:
         return
 
+    data = query.data or ""
+
+    # Skip admin panel specific callbacks to allow conversation handlers to capture them
+    if data.startswith(("admin_", "toggle_switch_", "bal_")):
+        return
+
     await query.answer()
-    data = query.data
 
     # Main Menu Navigation Callback
     if data == "nav_main_menu":
-        await query.message.reply_text("📱 <b>Main Menu Control Dashboard ⚡</b>", reply_markup=kb.main_menu_reply_keyboard(), parse_mode="HTML")
+        if query.message:
+            await query.message.reply_html("📱 <b>Main Menu Control Dashboard ⚡</b>", reply_markup=kb.main_menu_reply_keyboard())
 
     # Get Number Navigation Callback
     elif data == "nav_get_number":
         countries = db.get_active_countries()
         markup = kb.country_selection_keyboard(countries)
-        await query.edit_message_text(
-            "🌐 <b>Select Available Country ⚡</b>\n\n"
-            "<i>Choose a country to get instant virtual numbers:</i>",
-            reply_markup=markup,
-            parse_mode="HTML"
-        )
+        if query.message:
+            await query.message.edit_text(
+                "🌐 <b>Select Available Country ⚡</b>\n\n"
+                "<i>Choose a country to get instant virtual numbers:</i>",
+                reply_markup=markup,
+                parse_mode="HTML"
+            )
 
     # Country Selected -> Show Services
     elif data.startswith("select_country_"):
         country_code = data.replace("select_country_", "").upper()
         services = db.get_active_services()
         markup = kb.service_selection_keyboard(services, country_code)
-        await query.edit_message_text(
-            f"📱 <b>Select Desired Service for [{country_code}] 🎯:</b>\n\n"
-            f"<i>Choose the application you want to receive OTP for:</i>",
-            reply_markup=markup,
-            parse_mode="HTML"
-        )
+        if query.message:
+            await query.message.edit_text(
+                f"📱 <b>Select Desired Service for [{country_code}] 🎯:</b>\n\n"
+                f"<i>Choose the application you want to receive OTP for:</i>",
+                reply_markup=markup,
+                parse_mode="HTML"
+            )
 
     # Request Number Execution from VoltxSMS
     elif data.startswith("get_num_"):
@@ -339,7 +348,8 @@ async def universal_callback_router(update: Update, context: ContextTypes.DEFAUL
             service_key = parts[3]
             
             user = update.effective_user
-            await query.edit_message_text("🔄 <i>Requesting live number from VoltxSMS API... Please wait...</i> ⚡", parse_mode="HTML")
+            if query.message:
+                await query.message.edit_text("🔄 <i>Requesting live number from VoltxSMS API... Please wait...</i> ⚡", parse_mode="HTML")
             
             res = await voltx_api.get_number(country_code, service_key)
             
@@ -365,21 +375,23 @@ async def universal_callback_router(update: Update, context: ContextTypes.DEFAUL
                     f"⏳ <i>Waiting for OTP... Server is auto-polling for incoming messages!</i> 🎯"
                 )
                 markup = kb.active_number_keyboard(order_id, country_code)
-                msg = await query.edit_message_text(card_text, reply_markup=markup, parse_mode="HTML")
-                
-                await otp_handler.start_otp_polling(
-                    order_id=order_id,
-                    chat_id=msg.chat_id,
-                    message_id=msg.message_id,
-                    context=context
-                )
+                if query.message:
+                    msg = await query.message.edit_text(card_text, reply_markup=markup, parse_mode="HTML")
+                    
+                    await otp_handler.start_otp_polling(
+                        order_id=order_id,
+                        chat_id=msg.chat_id,
+                        message_id=msg.message_id,
+                        context=context
+                    )
             else:
                 error_msg = res.get("error", "Failed to fetch number from provider!")
-                await query.edit_message_text(
-                    f"<b>❌ Order Request Failed!</b>\n\n<code>{error_msg}</code>",
-                    reply_markup=kb.back_button("nav_get_number"),
-                    parse_mode="HTML"
-                )
+                if query.message:
+                    await query.message.edit_text(
+                        f"<b>❌ Order Request Failed!</b>\n\n<code>{error_msg}</code>",
+                        reply_markup=kb.back_button("nav_get_number"),
+                        parse_mode="HTML"
+                    )
 
 # =============================================================================
 # 🎯 DUMMY WEB SERVER FOR RENDER PORT SCANNING
@@ -387,7 +399,7 @@ async def universal_callback_router(update: Update, context: ContextTypes.DEFAUL
 async def handle_ping(request):
     return web.Response(text="Infinity X Bot Engine is Alive & Operational 🚀")
 
-async def start_dummy_server():
+async def start_dummy_server(app: Application):
     try:
         app_web = web.Application()
         app_web.router.add_get('/', handle_ping)
@@ -417,8 +429,8 @@ def main() -> None:
     app = ApplicationBuilder().token(BOT_TOKEN).build()
 
     # Attach Web Server on Startup for Render compatibility
-    async def post_init(application):
-        await start_dummy_server()
+    async def post_init(application: Application):
+        await start_dummy_server(application)
 
     app.post_init = post_init
 
