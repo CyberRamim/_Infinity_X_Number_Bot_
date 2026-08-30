@@ -431,4 +431,6 @@ class Database:
             cursor.execute("""
                 INSERT INTO admin_settings (setting_key, setting_value)
                 VALUES (?, ?)
-                ON CONFLICT(setting_key) DO UP
+                ON CONFLICT(setting_key) DO UPDATE SET setting_value = excluded.setting_value
+            """, (str(key), str(value)))
+            conn.commit()
