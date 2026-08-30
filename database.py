@@ -434,3 +434,16 @@ class Database:
                 ON CONFLICT(setting_key) DO UPDATE SET setting_value = excluded.setting_value
             """, (str(key), str(value)))
             conn.commit()
+
+    def get_setting(self, key: str, default: Optional[str] = None) -> Optional[str]:
+        """Retrieves an admin configuration value by key."""
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("""
+                SELECT setting_value FROM admin_settings WHERE setting_key = ?
+            """, (key,))
+            row = cursor.fetchone()
+            return row[0] if row else default
+
+# Create the global database singleton instance
+db = Database()
