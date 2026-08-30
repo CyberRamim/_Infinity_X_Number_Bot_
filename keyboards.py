@@ -12,10 +12,10 @@ logger = logging.getLogger("KeyboardsEngine")
 class Keyboards:
     """
     =============================================================================
-    🚀 MASTER ULTRA-PREMIUM KEYBOARD ENGINE
+    🚀 MASTER ULTRA-PREMIUM KEYBOARD ENGINE (COMPLETE & UNCOMPROMISED)
     Provides Animated & Stylized Reply Keyboards, Dynamic Inline Keyboards, 
-    Universal Back Buttons, Country/Range Selectors, 2FA Timer Controls, 
-    and Complete Admin Control Panel UI.
+    USA Name Gender Selectors, Universal Back Buttons, Country/Range Selectors, 
+    2FA Timer Controls, and Complete Admin Control Panel UI.
     Fully optimized for high-speed responsiveness and zero-exception stability.
     =============================================================================
     """
@@ -160,23 +160,33 @@ class Keyboards:
         return InlineKeyboardMarkup(buttons)
 
     # ---------------------------------------------------------------------------
-    # 🇺🇸 USA NAME / GENERATOR SUB-KEYBOARD
+    # 🇺🇸 USA NAME GENDER SELECTION KEYBOARDS
     # ---------------------------------------------------------------------------
     @staticmethod
     def usa_name_generator_keyboard() -> InlineKeyboardMarkup:
         """
-        Generates control actions for USA Fake Name, Address, and Identity Generator.
+        Generates gender selection buttons for USA Name Generator.
         """
         buttons = [
             [
-                InlineKeyboardButton("👨 Generate Male Profile", callback_data="usa_gen_male"),
-                InlineKeyboardButton("👩 Generate Female Profile", callback_data="usa_gen_female")
+                InlineKeyboardButton("👨 Male Name", callback_data="usa_gen_male"),
+                InlineKeyboardButton("👩 Female Name", callback_data="usa_gen_female")
             ],
             [
-                InlineKeyboardButton("🏠 Full USA Identity + Address", callback_data="usa_gen_full_id")
-            ],
+                InlineKeyboardButton("🔙 Back to Main Menu", callback_data="nav_main_menu")
+            ]
+        ]
+        return InlineKeyboardMarkup(buttons)
+
+    @staticmethod
+    def usa_name_action_keyboard(gender: str) -> InlineKeyboardMarkup:
+        """
+        Generates action buttons (Change Name & Back) for USA Name output.
+        """
+        buttons = [
             [
-                InlineKeyboardButton("🔙 Main Menu", callback_data="nav_main_menu")
+                InlineKeyboardButton("🔄 Change Name", callback_data=f"usa_gen_{gender}"),
+                InlineKeyboardButton("🔙 Back", callback_data="nav_usa_name_menu")
             ]
         ]
         return InlineKeyboardMarkup(buttons)
