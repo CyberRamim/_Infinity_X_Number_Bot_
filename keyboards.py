@@ -12,36 +12,37 @@ logger = logging.getLogger("KeyboardsEngine")
 class Keyboards:
     """
     =============================================================================
-    MASTER KEYBOARD ENGINE
-    Provides Clean Reply Keyboards, Dynamic Inline Keyboards, Universal Back
-    Buttons, Country/Range Selectors, 2FA Timer Controls, and Admin Panel UI.
-    Fully optimized for seamless state tracking and zero exception crashes.
+    🚀 MASTER ULTRA-PREMIUM KEYBOARD ENGINE
+    Provides Animated & Stylized Reply Keyboards, Dynamic Inline Keyboards, 
+    Universal Back Buttons, Country/Range Selectors, 2FA Timer Controls, 
+    and Complete Admin Control Panel UI.
+    Fully optimized for high-speed responsiveness and zero-exception stability.
     =============================================================================
     """
 
     # ---------------------------------------------------------------------------
-    # 📱 MAIN MENU REPLY KEYBOARD (High Contrast Layout)
+    # 📱 MAIN MENU REPLY KEYBOARD (High-Contrast & Animated Vibe)
     # ---------------------------------------------------------------------------
     @staticmethod
     def main_menu_reply_keyboard() -> ReplyKeyboardMarkup:
         """
         Generates clean main menu reply keyboard:
-        - Includes 📱 Get Number and 🇺🇸 USA Name
-        - User Account & Withdrawal Tools
-        - 🛡️ 2FA Fast Code & ☎️ Support
+        - ⚡ Get Virtual Number & 🇺🇸 USA Name Generator
+        - 👤 User Account Dashboard & 💸 Withdrawal Portal
+        - 🛡️ 2FA Fast Code & ⚡ Support Hub
         """
         keyboard = [
             [
-                KeyboardButton("📱 Get Number"),
+                KeyboardButton("⚡ Get Number"),
                 KeyboardButton("🇺🇸 USA Name")
             ],
             [
                 KeyboardButton("👤 My Account"),
-                KeyboardButton("💰 Withdrawal")
+                KeyboardButton("💸 Withdrawal")
             ],
             [
-                KeyboardButton("🛡️ 2FA"),
-                KeyboardButton("☎️ Support")
+                KeyboardButton("🛡️ 2FA Engine"),
+                KeyboardButton("⚡ Support")
             ]
         ]
         return ReplyKeyboardMarkup(
@@ -64,12 +65,12 @@ class Keyboards:
             for idx, channel in enumerate(channels, start=1):
                 if not isinstance(channel, dict):
                     continue
-                btn_text = channel.get("title") or f"📢 Join Channel #{idx}"
+                btn_text = channel.get("title") or f"📢 Join Official Channel #{idx}"
                 target_url = channel.get("url") or channel.get("link") or "https://t.me"
                 buttons.append([InlineKeyboardButton(btn_text, url=target_url)])
 
         buttons.append([
-            InlineKeyboardButton("✅ Verify & Join Complete", callback_data="check_force_join")
+            InlineKeyboardButton("✨ Verify & Gain Access", callback_data="check_force_join")
         ])
         return InlineKeyboardMarkup(buttons)
 
@@ -93,7 +94,7 @@ class Keyboards:
                 {"flag": "🇧🇩", "country_name": "Bangladesh", "country_code": "BD", "reward_rate": 0.400}
             ]
             for c in default_countries:
-                btn_text = f"{c['flag']} {c['country_name']} ({c['country_code']}) - ৳{c['reward_rate']:.3f}"
+                btn_text = f"{c['flag']} {c['country_name']} ({c['country_code']}) — ৳{c['reward_rate']:.3f}"
                 buttons.append([InlineKeyboardButton(btn_text, callback_data=f"select_country_{c['country_code']}")])
         else:
             for country in countries:
@@ -104,7 +105,7 @@ class Keyboards:
                 code = country.get("country_code", "XX").upper()
                 rate = country.get("reward_rate", 0.0)
 
-                btn_text = f"{flag} {name} ({code}) - ৳{rate:.3f}"
+                btn_text = f"{flag} {name} ({code}) — ৳{rate:.3f}"
                 callback_data = f"select_country_{code}"
                 buttons.append([InlineKeyboardButton(btn_text, callback_data=callback_data)])
 
@@ -126,8 +127,8 @@ class Keyboards:
 
         if not services or not isinstance(services, list):
             services = [
-                {"icon": "💬", "service_name": "Telegram", "service_key": "tg"},
-                {"icon": "🟢", "service_name": "WhatsApp", "service_key": "wa"},
+                {"icon": "✈️", "service_name": "Telegram", "service_key": "tg"},
+                {"icon": "💬", "service_name": "WhatsApp", "service_key": "wa"},
                 {"icon": "📘", "service_name": "Facebook", "service_key": "fb"},
                 {"icon": "📸", "service_name": "Instagram", "service_key": "ig"},
                 {"icon": "🎵", "service_name": "TikTok", "service_key": "lf"},
@@ -154,7 +155,7 @@ class Keyboards:
             buttons.append(row)
 
         buttons.append([
-            InlineKeyboardButton("🔙 Back to Countries", callback_data="nav_get_number")
+            InlineKeyboardButton("🔙 Back to Country Grid", callback_data="nav_get_number")
         ])
         return InlineKeyboardMarkup(buttons)
 
@@ -168,8 +169,8 @@ class Keyboards:
         """
         buttons = [
             [
-                InlineKeyboardButton("🎲 Generate Male Name", callback_data="usa_gen_male"),
-                InlineKeyboardButton("🎲 Generate Female Name", callback_data="usa_gen_female")
+                InlineKeyboardButton("👨 Generate Male Profile", callback_data="usa_gen_male"),
+                InlineKeyboardButton("👩 Generate Female Profile", callback_data="usa_gen_female")
             ],
             [
                 InlineKeyboardButton("🏠 Full USA Identity + Address", callback_data="usa_gen_full_id")
@@ -190,7 +191,7 @@ class Keyboards:
         """
         buttons = [
             [
-                InlineKeyboardButton("🔄 Refresh OTP Status", callback_data=f"check_otp_{order_id}")
+                InlineKeyboardButton("📡 Check OTP Status (1.5s Speed)", callback_data=f"check_otp_{order_id}")
             ],
             [
                 InlineKeyboardButton("❌ Cancel & Refund", callback_data=f"cancel_num_{order_id}"),
@@ -209,11 +210,11 @@ class Keyboards:
         """
         buttons = [
             [
-                InlineKeyboardButton(f"⏳ Dynamic Expires in: {remaining_seconds}s", callback_data="noop_timer_click")
+                InlineKeyboardButton(f"⏳ Live Expiry: {remaining_seconds}s", callback_data="noop_timer_click")
             ],
             [
                 InlineKeyboardButton("📋 Copy 2FA Code", callback_data=f"copy_2fa_{token}"),
-                InlineKeyboardButton("🔄 Refresh Code", callback_data=f"refresh_2fa_{token}")
+                InlineKeyboardButton("🔄 Refresh Secret Code", callback_data=f"refresh_2fa_{token}")
             ],
             [
                 InlineKeyboardButton("🔙 Back", callback_data="nav_main_menu")
@@ -222,7 +223,7 @@ class Keyboards:
         return InlineKeyboardMarkup(buttons)
 
     # ---------------------------------------------------------------------------
-    # ☎️ SUPPORT & LINKS INLINE KEYBOARD
+    # ⚡ SUPPORT & LINKS INLINE KEYBOARD
     # ---------------------------------------------------------------------------
     @staticmethod
     def support_keyboard(support_bot: str = DEFAULT_SUPPORT_BOT, otp_group: str = DEFAULT_OTP_GROUP_LINK) -> InlineKeyboardMarkup:
@@ -234,10 +235,10 @@ class Keyboards:
 
         buttons = [
             [
-                InlineKeyboardButton("👨‍💻 Admin Direct Support", url=admin_url)
+                InlineKeyboardButton("👨‍💻 Admin Direct Desk", url=admin_url)
             ],
             [
-                InlineKeyboardButton("📢 Live OTP Group", url=otp_group if otp_group else "https://t.me")
+                InlineKeyboardButton("📢 Live OTP Feed Group", url=otp_group if otp_group else "https://t.me")
             ],
             [
                 InlineKeyboardButton("🔙 Main Menu", callback_data="nav_main_menu")
@@ -255,22 +256,22 @@ class Keyboards:
         """
         buttons = [
             [
-                InlineKeyboardButton("👤 Manage User Balance", callback_data="admin_manage_balance"),
-                InlineKeyboardButton("📢 Mass Broadcast", callback_data="admin_broadcast")
+                InlineKeyboardButton("💰 Balance Control Matrix", callback_data="admin_manage_balance"),
+                InlineKeyboardButton("📢 Global Broadcast Engine", callback_data="admin_broadcast")
             ],
             [
-                InlineKeyboardButton("🌍 Country Rates & Ranges", callback_data="admin_country_mgmt"),
+                InlineKeyboardButton("🌐 Rates & Country Limits", callback_data="admin_country_mgmt"),
                 InlineKeyboardButton("⚙️ System Toggles (ON/OFF)", callback_data="admin_system_toggles")
             ],
             [
-                InlineKeyboardButton("🔗 Update Support / Channel Links", callback_data="admin_update_links"),
-                InlineKeyboardButton("📊 System Analytics", callback_data="admin_analytics")
+                InlineKeyboardButton("🔗 System Links & Support Update", callback_data="admin_update_links"),
+                InlineKeyboardButton("📊 Dynamic System Analytics", callback_data="admin_analytics")
             ],
             [
-                InlineKeyboardButton("🔑 Set VoltxSMS API Key", callback_data="admin_set_voltx_key")
+                InlineKeyboardButton("🔑 Update VoltxSMS API Key", callback_data="admin_set_voltx_key")
             ],
             [
-                InlineKeyboardButton("❌ Close Admin Panel", callback_data="admin_close")
+                InlineKeyboardButton("❌ Terminate Admin Session", callback_data="admin_close")
             ]
         ]
         return InlineKeyboardMarkup(buttons)
@@ -286,13 +287,13 @@ class Keyboards:
         buttons = []
         if isinstance(toggles_state, dict):
             for key, status in toggles_state.items():
-                icon = "🟢 ON" if status else "🔴 OFF"
+                icon = "🟢 ACTIVE" if status else "🔴 DISABLED"
                 btn_text = f"{key.replace('_', ' ').title()}: {icon}"
                 callback_data = f"toggle_switch_{key}"
                 buttons.append([InlineKeyboardButton(btn_text, callback_data=callback_data)])
 
         buttons.append([
-            InlineKeyboardButton("🔙 Back to Admin Panel", callback_data="nav_admin_panel")
+            InlineKeyboardButton("🔙 Return to Admin Control Panel", callback_data="nav_admin_panel")
         ])
         return InlineKeyboardMarkup(buttons)
 
@@ -307,10 +308,10 @@ class Keyboards:
         buttons = [
             [
                 InlineKeyboardButton("➕ Add Balance (+)", callback_data=f"bal_add_{target_user_id}"),
-                InlineKeyboardButton("➖ Cut Balance (-)", callback_data=f"bal_cut_{target_user_id}")
+                InlineKeyboardButton("➖ Deduct Balance (-)", callback_data=f"bal_cut_{target_user_id}")
             ],
             [
-                InlineKeyboardButton("🔙 Cancel Action", callback_data="nav_admin_panel")
+                InlineKeyboardButton("🔙 Abort Action", callback_data="nav_admin_panel")
             ]
         ]
         return InlineKeyboardMarkup(buttons)
@@ -329,4 +330,4 @@ class Keyboards:
 
 # Export Keyboard Engine Instance
 kb = Keyboards()
-                
+        
