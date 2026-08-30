@@ -1,7 +1,7 @@
 import asyncio
 import logging
 import aiohttp
-from typing import Dict, Any, List, Optional, Tuple
+from typing import Dict, Any, Optional
 from config import (
     VOLTXSMS_BASE_URL,
     VOLTXSMS_M_TOKEN,
@@ -16,7 +16,7 @@ logger = logging.getLogger("VoltxSMS_API_Engine")
 class VoltxSMSAPI:
     """
     =============================================================================
-    MASTER VOLTXSMS DUAL-TOKEN API INTEGRATION ENGINE
+    🚀 MASTER VOLTXSMS DUAL-TOKEN API INTEGRATION ENGINE
     Supports Standard VoltxSMS API Key & Direct Bearer Session (M-Token ey...).
     Handles Asynchronous Requests, Real-Time OTP Fetching, Cancellation & Errors.
     =============================================================================
@@ -24,7 +24,7 @@ class VoltxSMSAPI:
 
     def __init__(self, primary_token: Optional[str] = None):
         self.token = primary_token or VOLTXSMS_M_TOKEN
-        self.base_url = VOLTXSMS_BASE_URL
+        self.base_url = VOLTXSMS_BASE_URL or "https://voltxsms.com/api"
         self.headers = {
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
             "Accept": "application/json, text/plain, */*",
@@ -85,7 +85,8 @@ class VoltxSMSAPI:
                             logger.error(f"❌ VoltxSMS Auth Failed (HTTP {response.status}). Invalid Token!")
                             return {
                                 "success": False, 
-                                "error": "Invalid or Expired VoltxSMS Token/M-Token!", 
+                                "message": "Invalid or Expired VoltxSMS Token/M-Token!", 
+                                "error": "Invalid or Expired VoltxSMS Token/M-Token!",
                                 "status_code": response.status
                             }
                         
@@ -95,27 +96,27 @@ class VoltxSMSAPI:
                 except Exception as e:
                     logger.error(f"❌ VoltxSMS Network Exception (Attempt {attempt}): {e}")
                 
-                await asyncio.sleep(1.5)
+                await asyncio.sleep(1.0)
 
-        return {"success": False, "error": "VoltxSMS Server Unreachable or Timeout"}
+        return {"success": False, "message": "VoltxSMS Server Unreachable or Timeout", "error": "Server Unreachable"}
 
     # =========================================================================
     # 📱 NUMBER ACQUISITION ENGINE
     # =========================================================================
-    async def get_number(self, country_code: str, service_key: str) -> Dict[str, Any]:
+    async def get_number(self, country_code: str, service_code: str) -> Dict[str, Any]:
         """
-        Fetches an active virtual number from VoltxSMS for the requested service and country.
+        Fetches an active virtual number from VoltxSMS for requested service and country.
         """
-        logger.info(f"🌐 Fetching VoltxSMS number for Country: {country_code}, Service: {service_key}")
+        logger.info(f"🌐 Fetching VoltxSMS number for Country: {country_code}, Service: {service_code}")
         
         payload = {
             "country": country_code.lower(),
-            "service": service_key.lower(),
+            "service": service_code.lower(),
             "action": "get_number"
         }
 
-        # Try API Request
-        res = await self._send_request("GET", VOLTXSMS_GET_NUM_URL, params=payload)
+        target_url = VOLTXSMS_GET_NUM_URL or f"{self.base_url}/get_number"
+        res = await self._send_request("GET", target_url, params=payload)
 
         if res["success"]:
             data = res["data"]
@@ -123,6 +124,7 @@ class VoltxSMSAPI:
             # Flexible Parsing for Various VoltxSMS API Formats
             order_id = data.get("id") or data.get("order_id") or data.get("tzid")
             phone_number = data.get("number") or data.get("phone") or data.get("phone_number")
+            used_range = data.get("range") or data.get("line") or "Standard VIP"
 
             if order_id and phone_number:
                 # Standardize Phone Formatting
@@ -133,14 +135,15 @@ class VoltxSMSAPI:
                     "phone_number": f"+{clean_phone}",
                     "raw_number": clean_phone,
                     "country": country_code,
-                    "service": service_key
+                    "service": service_code,
+                    "used_range": used_range
                 }
             
             # API responded but no available numbers
             error_msg = data.get("message") or data.get("error") or "No numbers available for selected range/country!"
-            return {"success": False, "error": error_msg}
+            return {"success": False, "message": error_msg, "error": error_msg}
 
-        return {"success": False, "error": res.get("error", "Failed to contact VoltxSMS API")}
+        return {"success": False, "message": res.get("message", "Failed to contact VoltxSMS API"), "error": res.get("error")}
 
     # =========================================================================
     # 🔑 LIVE OTP POLLING ENGINE
@@ -155,7 +158,8 @@ class VoltxSMSAPI:
             "action": "get_otp"
         }
 
-        res = await self._send_request("GET", VOLTXSMS_GET_OTP_URL, params=params)
+        target_url = VOLTXSMS_GET_OTP_URL or f"{self.base_url}/get_otp"
+        res = await self._send_request("GET", target_url, params=params)
 
         if res["success"]:
             data = res["data"]
@@ -165,19 +169,21 @@ class VoltxSMSAPI:
             otp_code = data.get("otp") or data.get("code") or data.get("sms")
 
             if otp_code and str(otp_code).strip() not in ("None", "WAITING", "PENDING", ""):
+                clean_otp = str(otp_code).strip()
                 return {
                     "success": True,
                     "status": "RECEIVED",
-                    "otp_code": str(otp_code).strip(),
-                    "full_sms": data.get("full_sms", str(otp_code))
+                    "otp": clean_otp,
+                    "otp_code": clean_otp,
+                    "full_sms": data.get("full_sms", clean_otp)
                 }
             
             if status in ("canceled", "cancelled", "expired", "timeout"):
-                return {"success": False, "status": "EXPIRED", "error": "Order expired or canceled on provider end."}
+                return {"success": False, "status": "EXPIRED", "message": "Order expired or canceled on provider end."}
 
-            return {"success": True, "status": "WAITING", "otp_code": None}
+            return {"success": False, "status": "WAITING", "otp": None, "otp_code": None}
 
-        return {"success": False, "status": "ERROR", "error": res.get("error", "Polling Error")}
+        return {"success": False, "status": "ERROR", "message": res.get("message", "Polling Error")}
 
     # =========================================================================
     # ❌ CANCEL & REFUND ENGINE
@@ -194,13 +200,14 @@ class VoltxSMSAPI:
             "action": "cancel"
         }
 
-        res = await self._send_request("POST", VOLTXSMS_CANCEL_URL, json_data=payload, params=payload)
+        target_url = VOLTXSMS_CANCEL_URL or f"{self.base_url}/cancel"
+        res = await self._send_request("POST", target_url, json_data=payload, params=payload)
 
         if res["success"]:
             return {"success": True, "message": "Order successfully canceled."}
         
-        return {"success": False, "error": res.get("error", "Unable to cancel order at this moment.")}
+        return {"success": False, "message": res.get("message", "Unable to cancel order at this moment.")}
 
-# Export Singleton Instance
+# Singleton Instance Creation
 voltx_api = VoltxSMSAPI()
-            
+                            
