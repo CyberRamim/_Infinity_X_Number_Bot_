@@ -3,7 +3,8 @@ import logging
 from typing import Dict, Any, Optional
 from telegram import InlineKeyboardMarkup, InlineKeyboardButton
 from telegram.ext import ContextTypes
-from telegram.error import TelegramError, BadRequest
+from telegram.error import TelegramError, BadRequest, RetryAfter
+
 from config import (
     DEFAULT_2FA_EXPIRY_SECONDS,
     COUNTDOWN_INTERVAL_SECONDS
@@ -14,13 +15,14 @@ logger = logging.getLogger("TwoFA_Engine")
 class TwoFAEngine:
     """
     =============================================================================
-    MASTER 2FA TOTP & LIVE COUNTDOWN TIMER ENGINE
+    🚀 MASTER 2FA TOTP & LIVE COUNTDOWN TIMER ENGINE
     Handles Real-Time Asynchronous Dynamic Message & Inline Button Updates.
     Supports Live Expiry Countdown, Token Validation, and Dynamic Text Animations.
     =============================================================================
     """
 
     def __init__(self):
+        # In-memory session tracking for active 2FA sessions
         self.active_sessions: Dict[str, Dict[str, Any]] = {}
 
     def create_2fa_session(
@@ -31,18 +33,18 @@ class TwoFAEngine:
         expiry_seconds: int = DEFAULT_2FA_EXPIRY_SECONDS
     ) -> Dict[str, Any]:
         """
-        Registers a new active 2FA timer session for a user.
+        Registers a new active 2FA timer session for a user with safe parameters.
         """
         session_data = {
-            "user_id": user_id,
-            "secret_token": secret_token,
-            "totp_code": totp_code,
-            "expiry_seconds": expiry_seconds,
-            "remaining_seconds": expiry_seconds,
+            "user_id": int(user_id),
+            "secret_token": str(secret_token),
+            "totp_code": str(totp_code),
+            "expiry_seconds": int(expiry_seconds),
+            "remaining_seconds": int(expiry_seconds),
             "is_expired": False,
             "task": None
         }
-        self.active_sessions[secret_token] = session_data
+        self.active_sessions[str(secret_token)] = session_data
         logger.info(f"🛡️ Created 2FA Session for User: {user_id} | Token: {secret_token}")
         return session_data
 
@@ -56,17 +58,21 @@ class TwoFAEngine:
         """
         Spawns dynamic live countdown updater task (30s -> 25s -> 20s -> Expired).
         """
-        session = self.active_sessions.get(secret_token)
+        token_key = str(secret_token)
+        session = self.active_sessions.get(token_key)
         if not session:
-            logger.error(f"❌ Cannot start countdown: Token {secret_token} not found.")
+            logger.error(f"❌ Cannot start countdown: Token {token_key} not found.")
             return
 
-        # Cancel any existing task for the same token
+        # Cancel any existing running task for the same token to prevent memory overlap
         if session.get("task") and not session["task"].done():
-            session["task"].cancel()
+            try:
+                session["task"].cancel()
+            except Exception as e:
+                logger.warning(f"⚠️ Error canceling existing task for token {token_key}: {e}")
 
         task = asyncio.create_task(
-            self._countdown_loop(chat_id, message_id, secret_token, context)
+            self._countdown_loop(chat_id, message_id, token_key, context)
         )
         session["task"] = task
 
@@ -105,13 +111,17 @@ class TwoFAEngine:
                         parse_mode="HTML"
                     )
                 except BadRequest as e:
-                    if "message is not modified" in str(e).lower():
+                    err_msg = str(e).lower()
+                    if "message is not modified" in err_msg:
                         pass
-                    elif "message to edit not found" in str(e).lower():
+                    elif "message to edit not found" in err_msg or "message_id_invalid" in err_msg:
                         logger.warning(f"⚠️ 2FA Message deleted by user ID: {session['user_id']}")
                         break
                     else:
                         logger.error(f"❌ Telegram Edit Error in 2FA Loop: {e}")
+                except RetryAfter as ra:
+                    logger.warning(f"⚠️ Rate limited in 2FA loop. Sleeping for {ra.retry_after}s")
+                    await asyncio.sleep(ra.retry_after)
                 except TelegramError as e:
                     logger.error(f"❌ Telegram API Error during 2FA update: {e}")
 
@@ -119,7 +129,7 @@ class TwoFAEngine:
             session["is_expired"] = True
             session["remaining_seconds"] = 0
             
-            # Final Expired Message State
+            # Final Expired Message State Rendering
             final_text = self._build_expired_text(session["totp_code"])
             final_markup = self._build_expired_keyboard()
 
@@ -136,8 +146,10 @@ class TwoFAEngine:
 
         except asyncio.CancelledError:
             logger.info(f"🛑 2FA Countdown Task canceled for token: {secret_token}")
+        except Exception as general_err:
+            logger.error(f"❌ Unexpected error in 2FA countdown loop: {general_err}")
         finally:
-            # Clean up active session tracking
+            # Clean up active session tracking safely to avoid memory leaks
             if secret_token in self.active_sessions:
                 del self.active_sessions[secret_token]
 
@@ -145,34 +157,36 @@ class TwoFAEngine:
     # 🎨 DYNAMIC UI TEXT & KEYBOARD BUILDERS
     # =========================================================================
     def _build_2fa_text(self, totp_code: str, remaining_seconds: int) -> str:
-        """Constructs clean 2FA text without unnecessary bloated headers."""
+        """Constructs clean 2FA text with dynamic status animations."""
         return (
-            "🛡️ <b>Two-Factor Authentication (2FA)</b>\n\n"
-            f"🔑 <b>2FA Code:</b> <code>{totp_code}</code>\n\n"
-            f"⏳ <b>Expires In:</b> <code>{remaining_seconds}s</code>\n"
-            "<i>Code refreshes automatically. Click button below to copy.</i>"
+            "🛡️ <b>TWO-FACTOR AUTHENTICATION (2FA) ⚡</b>\n\n"
+            f"🔑 <b>2FA Code:</b> <code>{totp_code}</code>\n"
+            f"━━━━━━━━━━━━━━━━━━━\n"
+            f"⏳ <b>Expires In:</b> <code>{remaining_seconds}s</code> ⏱️\n\n"
+            "<i>💡 Code refreshes automatically. Click button below to copy!</i>"
         )
 
     def _build_expired_text(self, totp_code: str) -> str:
         """Constructs clean expired state text."""
         return (
-            "🛡️ <b>Two-Factor Authentication (2FA)</b>\n\n"
-            f"🔑 <b>2FA Code:</b> <code>{totp_code}</code>\n\n"
-            "❌ <b>STATUS: CODE EXPIRED!</b>\n"
-            "<i>Please generate a new code from the main menu.</i>"
+            "🛡️ <b>TWO-FACTOR AUTHENTICATION (2FA) ⚡</b>\n\n"
+            f"🔑 <b>2FA Code:</b> <code>{totp_code}</code>\n"
+            f"━━━━━━━━━━━━━━━━━━━\n"
+            "❌ <b>STATUS: CODE EXPIRED! 🔴</b>\n\n"
+            "<i>⚠️ This TOTP token is no longer valid. Please generate a new code from the main menu.</i>"
         )
 
     def _build_2fa_keyboard(self, remaining_seconds: int, token: str) -> InlineKeyboardMarkup:
         """Generates dynamic countdown inline keyboard."""
         buttons = [
             [
-                InlineKeyboardButton(f"⏳ Live Timer: {remaining_seconds}s", callback_data="noop")
+                InlineKeyboardButton(f"⏳ Live Timer: {remaining_seconds}s ⚡", callback_data="noop")
             ],
             [
-                InlineKeyboardButton("📋 Copy 2FA Code", callback_data=f"copy_2fa_{token}")
+                InlineKeyboardButton("📋 Copy 2FA Code ⚡", callback_data=f"copy_2fa_{token}")
             ],
             [
-                InlineKeyboardButton("🔙 Main Menu", callback_data="nav_main_menu")
+                InlineKeyboardButton("🔙 Back to Main Menu 🚀", callback_data="nav_main_menu")
             ]
         ]
         return InlineKeyboardMarkup(buttons)
@@ -181,13 +195,14 @@ class TwoFAEngine:
         """Generates inline keyboard for expired state."""
         buttons = [
             [
-                InlineKeyboardButton("❌ Code Expired", callback_data="noop")
+                InlineKeyboardButton("❌ Code Expired 🔴", callback_data="noop")
             ],
             [
-                InlineKeyboardButton("🔙 Back to Main Menu", callback_data="nav_main_menu")
+                InlineKeyboardButton("🔙 Back to Main Menu 🚀", callback_data="nav_main_menu")
             ]
         ]
         return InlineKeyboardMarkup(buttons)
 
 # Export Singleton Instance
 two_fa_engine = TwoFAEngine()
+                
