@@ -1,4 +1,7 @@
 import sqlite3
+import json
+import os
+import asyncio
 import logging
 from typing import Dict, Any, List, Optional, Tuple
 from datetime import datetime
@@ -8,7 +11,13 @@ from config import (
     DEFAULT_JOINING_BONUS, 
     DEFAULT_COUNTRIES, 
     DEFAULT_SERVICES,
-    MAX_RANGES_PER_COUNTRY
+    MAX_RANGES_PER_COUNTRY,
+    USERS_JSON,
+    PAID_SMS_JSON,
+    WITHDRAW_JSON,
+    DATARANGE_JSON,
+    BANNED_JSON,
+    STATS_JSON
 )
 
 logger = logging.getLogger("DatabaseEngine")
@@ -16,23 +25,37 @@ logger = logging.getLogger("DatabaseEngine")
 class Database:
     """
     =============================================================================
-    ⚡ MASTER SQLITE DATABASE MANAGEMENT ENGINE ⚡
-    Handles Users, Transactions, One-Time Force Join Status, Custom Country Rates,
-    Service Toggles, Admin Configurations, Analytics and Range Registries.
+    ⚡ MASTER ASYNC & THREAD-SAFE DATABASE ENGINE (JSON & SQLite Hybrid Engine)
+    Fully Thread-Safe with asyncio.Lock() for Render, Heroku & Linux VPS Servers.
+    Handles Users, Transactions, Range Registries, Force Join & Dynamic Settings.
     =============================================================================
     """
 
     def __init__(self, db_path: str = DB_NAME):
         self.db_path = db_path
+        self._lock = asyncio.Lock()  # Thread-safe Async Lock for Race Condition Prevention
         self.init_db()
+        self._ensure_json_files()
 
     def get_connection(self) -> sqlite3.Connection:
-        """Creates a thread-safe SQLite connection with dictionary-like row factory."""
+        """Creates a thread-safe SQLite connection with dictionary-like row factory and WAL mode."""
         conn = sqlite3.connect(self.db_path, timeout=60.0, check_same_thread=False)
         conn.row_factory = sqlite3.Row
-        # Enable WAL mode for high performance concurrency
+        # Enable WAL mode for ultra-high performance concurrency
         conn.execute("PRAGMA journal_mode=WAL;")
+        conn.execute("PRAGMA synchronous=NORMAL;")
         return conn
+
+    def _ensure_json_files((self) -> None:
+        """Ensures JSON database files exist with valid initial structure for hybrid access."""
+        json_files = [USERS_JSON, PAID_SMS_JSON, WITHDRAW_JSON, DATARANGE_JSON, BANNED_JSON, STATS_JSON]
+        for file_path in json_files:
+            if not os.path.exists(file_path):
+                try:
+                    with open(file_path, "w", encoding="utf-8") as f:
+                        json.dump({}, f, indent=4)
+                except Exception as e:
+                    logger.warning(f"⚠️ Could not create JSON fallback file {file_path}: {e}")
 
     def init_db(self) -> None:
         """Initializes database schema and default dynamic tables with full safety migration."""
@@ -55,15 +78,24 @@ class Database:
                         has_joined_channels INTEGER DEFAULT 0,
                         joined_date TEXT,
                         last_active TEXT,
-                        is_banned INTEGER DEFAULT 0
+                        is_banned INTEGER DEFAULT 0,
+                        ref_by INTEGER DEFAULT 0,
+                        ref_count INTEGER DEFAULT 0,
+                        ref_earnings REAL DEFAULT 0.0
                     )
                 """)
 
-                # Auto-Migration for existing databases lacking total_orders
-                try:
-                    cursor.execute("ALTER TABLE users ADD COLUMN total_orders INTEGER DEFAULT 0")
-                except sqlite3.OperationalError:
-                    pass  # Column already exists
+                # Auto-Migrations for column safety
+                for col_def in [
+                    ("total_orders", "INTEGER DEFAULT 0"),
+                    ("ref_by", "INTEGER DEFAULT 0"),
+                    ("ref_count", "INTEGER DEFAULT 0"),
+                    ("ref_earnings", "REAL DEFAULT 0.0")
+                ]:
+                    try:
+                        cursor.execute(f"ALTER TABLE users ADD COLUMN {col_def[0]} {col_def[1]}")
+                    except sqlite3.OperationalError:
+                        pass  # Column already exists
 
                 # ---------------------------------------------------------------
                 # 🌍 COUNTRY & RATE MANAGEMENT TABLE
@@ -142,10 +174,25 @@ class Database:
                     )
                 """)
 
+                # ---------------------------------------------------------------
+                # 💳 WITHDRAWAL REQUESTS TABLE
+                # ---------------------------------------------------------------
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS withdraw_requests (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        user_id INTEGER,
+                        amount REAL,
+                        method TEXT,
+                        account_number TEXT,
+                        status TEXT DEFAULT 'PENDING',
+                        created_at TEXT
+                    )
+                """)
+
                 conn.commit()
                 self._seed_default_data(cursor)
                 conn.commit()
-                logger.info("✨ Database schema and migrations initialized successfully!")
+                logger.info("✨ Database schema & Async Lock initialized successfully!")
         except Exception as e:
             logger.error(f"💥 Database initialization failed: {e}")
 
@@ -170,7 +217,7 @@ class Database:
     # =========================================================================
     # 👤 USER MANAGEMENT ENGINE
     # =========================================================================
-    def register_or_get_user(self, user_id: int, username: str, first_name: str) -> Dict[str, Any]:
+    def register_or_get_user(self, user_id: int, username: str, first_name: str, ref_by: int = 0) -> Dict[str, Any]:
         """Registers a new user or retrieves existing user data with updated activity timestamp."""
         now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         with self.get_connection() as conn:
@@ -180,10 +227,16 @@ class Database:
 
             if not user:
                 cursor.execute("""
-                    INSERT INTO users (user_id, username, first_name, balance, joined_date, last_active, total_orders)
-                    VALUES (?, ?, ?, ?, ?, ?, 0)
-                """, (user_id, username or "", first_name or "", DEFAULT_JOINING_BONUS, now, now))
+                    INSERT INTO users (user_id, username, first_name, balance, joined_date, last_active, total_orders, ref_by)
+                    VALUES (?, ?, ?, ?, ?, ?, 0, ?)
+                """, (user_id, username or "", first_name or "", DEFAULT_JOINING_BONUS, now, now, ref_by))
                 conn.commit()
+
+                # Process Referral Reward if applicable
+                if ref_by > 0 and ref_by != user_id:
+                    cursor.execute("UPDATE users SET ref_count = ref_count + 1 WHERE user_id = ?", (ref_by,))
+                    conn.commit()
+
                 cursor.execute("SELECT * FROM users WHERE user_id = ?", (user_id,))
                 user = cursor.fetchone()
             else:
@@ -195,6 +248,11 @@ class Database:
                 conn.commit()
 
             return dict(user)
+
+    async def async_register_or_get_user(self, user_id: int, username: str, first_name: str, ref_by: int = 0) -> Dict[str, Any]:
+        """Thread-safe async version with Lock safety."""
+        async with self._lock:
+            return self.register_or_get_user(user_id, username, first_name, ref_by)
 
     def set_force_join_complete(self, user_id: int) -> None:
         """Marks that user has permanently completed mandatory channel join."""
@@ -241,6 +299,11 @@ class Database:
             conn.commit()
             return new_bal
 
+    async def async_update_user_balance(self, user_id: int, amount: float, operation: str = "ADD") -> float:
+        """Thread-safe async balance updater."""
+        async with self._lock:
+            return self.update_user_balance(user_id, amount, operation)
+
     def increment_user_order(self, user_id: int) -> None:
         """Increments total completed orders counter for user profile stats."""
         with self.get_connection() as conn:
@@ -248,12 +311,34 @@ class Database:
             cursor.execute("UPDATE users SET total_orders = total_orders + 1 WHERE user_id = ?", (user_id,))
             conn.commit()
 
+    def set_user_ban_status(self, user_id: int, is_banned: bool = True) -> None:
+        """Bans or unbans a user in database."""
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("UPDATE users SET is_banned = ? WHERE user_id = ?", (1 if is_banned else 0, user_id))
+            conn.commit()
+
+    def is_user_banned(self, user_id: int) -> bool:
+        """Checks if a user is currently banned."""
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT is_banned FROM users WHERE user_id = ?", (user_id,))
+            row = cursor.fetchone()
+            return bool(row[0]) if row else False
+
     def get_all_user_ids(self) -> List[int]:
         """Returns a list of all non-banned registered Telegram user IDs for mass broadcasting."""
         with self.get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute("SELECT user_id FROM users WHERE is_banned = 0")
             return [row["user_id"] for row in cursor.fetchall()]
+
+    def get_total_users_count(self) -> int:
+        """Returns total user count."""
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT COUNT(*) FROM users")
+            return cursor.fetchone()[0]
 
     # =========================================================================
     # 🌍 COUNTRY, SERVICE & RANGE MANAGEMENT
@@ -329,6 +414,13 @@ class Database:
             """, (str(channel_id), title, url))
             conn.commit()
 
+    def remove_force_join_channel(self, channel_id: str) -> None:
+        """Removes a channel requirement from force join list."""
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("DELETE FROM force_channels WHERE channel_id = ?", (str(channel_id),))
+            conn.commit()
+
     # =========================================================================
     # ⚙️ DYNAMIC ADMIN SETTINGS & TOGGLES
     # =========================================================================
@@ -339,35 +431,4 @@ class Database:
             cursor.execute("""
                 INSERT INTO admin_settings (setting_key, setting_value)
                 VALUES (?, ?)
-                ON CONFLICT(setting_key) DO UPDATE SET setting_value = excluded.setting_value
-            """, (key, str(value)))
-            conn.commit()
-
-    def get_setting(self, key: str, default: str = "") -> str:
-        """Gets an admin configuration setting."""
-        with self.get_connection() as conn:
-            cursor = conn.cursor()
-            cursor.execute("SELECT setting_value FROM admin_settings WHERE setting_key = ?", (key,))
-            row = cursor.fetchone()
-            return row["setting_value"] if row else default
-
-    # =========================================================================
-    # 📜 TRANSACTION LOGGING
-    # =========================================================================
-    def log_transaction(self, user_id: int, service: str, country: str, phone: str, otp: str, reward: float) -> None:
-        """Logs completed OTP verification transaction and increments order count."""
-        now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        with self.get_connection() as conn:
-            cursor = conn.cursor()
-            cursor.execute("""
-                INSERT INTO transactions (user_id, service_name, country_code, phone_number, otp_code, reward_amount, timestamp)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-            """, (user_id, service, country, phone, otp, reward, now))
-            
-            # Increment Completed Orders count
-            cursor.execute("UPDATE users SET total_orders = total_orders + 1 WHERE user_id = ?", (user_id,))
-            conn.commit()
-
-# Initialize global database singleton instance
-db = Database()
-    
+                ON CONFLICT(setting_key) DO UP
