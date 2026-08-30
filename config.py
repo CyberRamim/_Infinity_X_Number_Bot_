@@ -22,7 +22,7 @@ class Config:
     # ---------------------------------------------------------------------------
     # 🤖 TELEGRAM BOT CORE API SETTINGS
     # ---------------------------------------------------------------------------
-    BOT_TOKEN: str = os.getenv("BOT_TOKEN", "8845004776:AAGkxiSRU0nK-gSCg2aWGi09PH_zg_ZO-ns")
+    BOT_TOKEN: str = os.getenv("BOT_TOKEN", "8845004776:AAGY1mKZaemQ2mzwYJRqm-jENpHBNwUfYMY")
     BOT_USERNAME: str = os.getenv("BOT_USERNAME", "@Infinity_X_Number_Bot")
     
     try:
