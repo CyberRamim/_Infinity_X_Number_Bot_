@@ -13,7 +13,7 @@ logger = logging.getLogger("ConfigEngine")
 class Config:
     """
     =============================================================================
-    MASTER CENTRAL CONFIGURATION ENGINE
+    🚀 MASTER CENTRAL CONFIGURATION ENGINE
     Telegram OTP Bot & VoltxSMS Dual-Token Integration Core Module
     Fully optimized for Render, Linux VPS, Heroku, and Docker Environments.
     =============================================================================
@@ -23,16 +23,25 @@ class Config:
     # 🤖 TELEGRAM BOT CORE API SETTINGS
     # ---------------------------------------------------------------------------
     BOT_TOKEN: str = os.getenv("BOT_TOKEN", "8845004776:AAHVdBc6TF5m7ARJ1acJKbceAJUcGsTdzcM")
-    API_ID: int = int(os.getenv("API_ID", "1234567"))
+    BOT_USERNAME: str = os.getenv("BOT_USERNAME", "@Infinity_X_Number_Bot")
+    
+    try:
+        API_ID: int = int(os.getenv("API_ID", "1234567"))
+    except ValueError:
+        API_ID = 1234567
+
     API_HASH: str = os.getenv("API_HASH", "YOUR_API_HASH_HERE")
     
     # Primary Admin Telegram User ID(s)
     RAW_ADMIN_IDS: str = os.getenv("ADMIN_IDS", "5124171378")
-    ADMIN_IDS: List[int] = [
-        int(uid.strip()) 
-        for uid in RAW_ADMIN_IDS.split(",") 
-        if uid.strip().isdigit()
-    ]
+    ADMIN_IDS: List[int] = []
+    for uid in RAW_ADMIN_IDS.split(","):
+        clean_uid = uid.strip()
+        if clean_uid.isdigit():
+            ADMIN_IDS.append(int(clean_uid))
+            
+    if not ADMIN_IDS:
+        ADMIN_IDS = [5124171378]
 
     # Default Handles & Channel Credentials
     DEFAULT_SUPPORT_BOT: str = os.getenv("SUPPORT_BOT", "@Infinity_X_Support_Bot")
@@ -43,18 +52,19 @@ class Config:
     # ---------------------------------------------------------------------------
     # 🗄️ DATABASE & STORAGE ARCHITECTURE
     # ---------------------------------------------------------------------------
+    PERSISTENT_DATA_PATH: str = os.getenv("PERSISTENT_PATH", "./")
     DB_NAME: str = os.getenv("DB_NAME", "bot_database.db")
-    MONGO_URI: str = os.getenv("MONGO_URI", "sqlite://bot_database.db")
+    DB_PATH: str = os.path.join(PERSISTENT_DATA_PATH, DB_NAME)
+    MONGO_URI: str = os.getenv("MONGO_URI", f"sqlite:///{DB_PATH}")
     USE_SQLITE: bool = True
     DB_POOL_SIZE: int = 50
-    PERSISTENT_DATA_PATH: str = os.getenv("PERSISTENT_PATH", "./")
 
     # ---------------------------------------------------------------------------
     # 🌐 VOLTXSMS DUAL-TOKEN API INTEGRATION
     # ---------------------------------------------------------------------------
     VOLTXSMS_M_TOKEN: str = os.getenv("VOLTXSMS_M_TOKEN", "")
     DEFAULT_VOLTX_TOKEN: str = VOLTXSMS_M_TOKEN
-    VOLTXSMS_BASE_URL: str = "https://voltxsms.com/api"
+    VOLTXSMS_BASE_URL: str = os.getenv("VOLTXSMS_BASE_URL", "https://voltxsms.com/api")
     VOLTXSMS_GET_NUM_URL: str = f"{VOLTXSMS_BASE_URL}/get_number"
     VOLTXSMS_GET_OTP_URL: str = f"{VOLTXSMS_BASE_URL}/get_otp"
     VOLTXSMS_CANCEL_URL: str = f"{VOLTXSMS_BASE_URL}/cancel_number"
@@ -116,6 +126,15 @@ class Config:
         {"name": "IMO", "key": "imo", "icon": "💬", "status": True},
     ]
 
+    # Dynamic Force Join Channel Configuration
+    DEFAULT_FORCE_JOIN_CHANNELS: List[Dict[str, Any]] = [
+        {
+            "channel_id": -1001234567890,
+            "channel_url": DEFAULT_MAIN_CHANNEL,
+            "channel_name": "Official Channel"
+        }
+    ]
+
     # ---------------------------------------------------------------------------
     # 🎨 UI & DYNAMIC ANIMATED TEXT TEMPLATES
     # ---------------------------------------------------------------------------
@@ -170,6 +189,7 @@ class Config:
 # 🚀 GLOBAL DIRECT EXPORTS FOR STRICT IMPORTS & ABSOLUTE COMPATIBILITY
 # =============================================================================
 BOT_TOKEN = Config.BOT_TOKEN
+BOT_USERNAME = Config.BOT_USERNAME
 API_ID = Config.API_ID
 API_HASH = Config.API_HASH
 ADMIN_IDS = Config.ADMIN_IDS
@@ -179,6 +199,7 @@ DEFAULT_MAIN_CHANNEL = Config.DEFAULT_MAIN_CHANNEL
 DEFAULT_FORCE_JOIN_CHANNEL = Config.DEFAULT_FORCE_JOIN_CHANNEL
 
 DB_NAME = Config.DB_NAME
+DB_PATH = Config.DB_PATH
 MONGO_URI = Config.MONGO_URI
 USE_SQLITE = Config.USE_SQLITE
 DB_POOL_SIZE = Config.DB_POOL_SIZE
@@ -197,14 +218,7 @@ DEFAULT_JOINING_BONUS = Config.DEFAULT_JOINING_BONUS
 MIN_WITHDRAWAL_AMOUNT = Config.MIN_WITHDRAWAL_AMOUNT
 MAX_RANGES_PER_COUNTRY = Config.MAX_RANGES_PER_COUNTRY
 
-# Default Force Join Channels Configuration
-DEFAULT_FORCE_JOIN_CHANNELS = [
-    {
-        "channel_id": -1001234567890,  # তোমার টেলিগ্রাম চ্যানেলের Chat ID (যদি থাকে)
-        "channel_url": "https://t.me/YourChannelLink",  # চ্যানেলের লিংক
-        "channel_name": "Official Channel"
-    }
-]
+DEFAULT_FORCE_JOIN_CHANNELS = Config.DEFAULT_FORCE_JOIN_CHANNELS
 
 DEFAULT_2FA_EXPIRY_SECONDS = Config.DEFAULT_2FA_EXPIRY_SECONDS
 COUNTDOWN_INTERVAL_SECONDS = Config.COUNTDOWN_INTERVAL_SECONDS
@@ -227,4 +241,4 @@ OTP_CARD_TEMPLATE = Config.OTP_CARD_TEMPLATE
 OTP_GROUP_FORWARD_TEMPLATE = Config.OTP_GROUP_FORWARD_TEMPLATE
 
 logger.info("✅ Master Configuration Module (config.py) successfully loaded.")
-    
+        
