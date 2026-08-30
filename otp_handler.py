@@ -3,7 +3,7 @@ import logging
 from typing import Dict, Any, List, Optional, Tuple
 from telegram import InlineKeyboardMarkup, InlineKeyboardButton
 from telegram.ext import ContextTypes
-from telegram.error import TelegramError, BadRequest
+from telegram.error import TelegramError, BadRequest, RetryAfter
 
 from config import (
     DEFAULT_USER_OTP_REWARD,
@@ -22,7 +22,7 @@ logger = logging.getLogger("OTPHandlerEngine")
 class OTPHandler:
     """
     =============================================================================
-    MASTER OTP POLLING, USER CREDITING & GROUP FORWARDING ENGINE
+    🚀 MASTER OTP POLLING, USER CREDITING & GROUP FORWARDING ENGINE
     Handles Active Order Reservations, Background Async Polling, Dynamic
     Wallet Balance Crediting, User Alerts, and Automatic Telegram Group Broadcasts.
     =============================================================================
@@ -45,17 +45,17 @@ class OTPHandler:
         Registers an active phone reservation order in the memory tracker.
         """
         order_data = {
-            "order_id": order_id,
-            "user_id": user_id,
-            "phone_number": phone_number,
-            "country_code": country_code,
-            "service_key": service_key,
-            "reward_amount": reward_amount,
+            "order_id": str(order_id),
+            "user_id": int(user_id),
+            "phone_number": str(phone_number),
+            "country_code": str(country_code).upper(),
+            "service_key": str(service_key).lower(),
+            "reward_amount": float(reward_amount),
             "status": "WAITING",
             "otp_code": None,
             "polling_task": None
         }
-        self.active_orders[order_id] = order_data
+        self.active_orders[str(order_id)] = order_data
         logger.info(f"📲 Order Registered | ID: {order_id} | User: {user_id} | Phone: {phone_number}")
         return order_data
 
@@ -69,13 +69,14 @@ class OTPHandler:
         """
         Spawns background async polling loop for newly registered order.
         """
-        order = self.active_orders.get(order_id)
+        order_key = str(order_id)
+        order = self.active_orders.get(order_key)
         if not order:
-            logger.error(f"❌ Order ID {order_id} not found in active order tracker.")
+            logger.error(f"❌ Order ID {order_key} not found in active order tracker.")
             return
 
         task = asyncio.create_task(
-            self._polling_loop(order_id, chat_id, message_id, context)
+            self._polling_loop(order_key, chat_id, message_id, context)
         )
         order["polling_task"] = task
 
@@ -108,27 +109,38 @@ class OTPHandler:
                 elapsed_seconds += poll_interval
 
                 # Poll VoltxSMS API
-                api_res = await voltx_api.check_otp(order_id)
+                try:
+                    api_res = await voltx_api.check_otp(order_id)
+                except Exception as api_err:
+                    logger.error(f"⚠️ API Polling error for order {order_id}: {api_err}")
+                    continue
 
-                if api_res["success"] and api_res.get("status") == "RECEIVED":
-                    otp_code = api_res["otp_code"]
+                if api_res.get("success") and api_res.get("status") == "RECEIVED":
+                    otp_code = api_res.get("otp_code", "UNKNOWN")
                     order["status"] = "COMPLETED"
                     order["otp_code"] = otp_code
 
-                    logger.info(f"🎉 OTP Received for Order {order_id}: {otp_code}")
+                    logger.info(f"🎉 OTP Received for Order {order_id}: {otp_code} ✨")
 
                     # 1. Update User Balance in Database
-                    new_balance = db.update_user_balance(user_id, reward_amount, operation="ADD")
+                    try:
+                        new_balance = db.update_user_balance(user_id, reward_amount, operation="ADD")
+                    except Exception as db_err:
+                        logger.error(f"❌ Database balance update error: {db_err}")
+                        new_balance = 0.0
 
                     # 2. Log Transaction in DB
-                    db.log_transaction(
-                        user_id=user_id,
-                        service=service_key,
-                        country=country_code,
-                        phone=phone_number,
-                        otp=otp_code,
-                        reward=reward_amount
-                    )
+                    try:
+                        db.log_transaction(
+                            user_id=user_id,
+                            service=service_key,
+                            country=country_code,
+                            phone=phone_number,
+                            otp=otp_code,
+                            reward=reward_amount
+                        )
+                    except Exception as tx_err:
+                        logger.error(f"❌ Transaction logging error: {tx_err}")
 
                     # 3. Format Flag & Service Icon
                     flag = self._get_country_flag(country_code)
@@ -144,8 +156,8 @@ class OTPHandler:
                     )
 
                     completed_keyboard = InlineKeyboardMarkup([
-                        [InlineKeyboardButton("📱 Order Another Number", callback_data="nav_get_number")],
-                        [InlineKeyboardButton("🔙 Main Menu", callback_data="nav_main_menu")]
+                        [InlineKeyboardButton("📱 Order Another Number ⚡", callback_data="nav_get_number")],
+                        [InlineKeyboardButton("🔙 Main Menu 🚀", callback_data="nav_main_menu")]
                     ])
 
                     try:
@@ -172,22 +184,28 @@ class OTPHandler:
 
                     break
 
-                elif not api_res["success"] and api_res.get("status") == "EXPIRED":
+                elif not api_res.get("success") and api_res.get("status") == "EXPIRED":
                     logger.warning(f"⚠️ Order {order_id} expired or canceled on server end.")
                     order["status"] = "EXPIRED"
                     await self._notify_order_expired(chat_id, message_id, context)
                     break
 
-            if elapsed_seconds >= OTP_WAIT_TIMEOUT and order["status"] == "WAITING":
+            if elapsed_seconds >= OTP_WAIT_TIMEOUT and order.get("status") == "WAITING":
                 order["status"] = "TIMEOUT"
                 logger.info(f"⌛ Order {order_id} timed out. Releasing reservation.")
-                await voltx_api.cancel_number(order_id)
+                try:
+                    await voltx_api.cancel_number(order_id)
+                except Exception as cancel_err:
+                    logger.warning(f"⚠️ Failed to cancel order on API: {cancel_err}")
+                    
                 await self._notify_order_expired(chat_id, message_id, context)
 
         except asyncio.CancelledError:
             logger.info(f"🛑 Polling Task Canceled for Order: {order_id}")
+        except Exception as general_err:
+            logger.error(f"❌ Unexpected error in OTP polling loop: {general_err}")
         finally:
-            # Cleanup active memory tracking
+            # Cleanup active memory tracking safely
             if order_id in self.active_orders:
                 del self.active_orders[order_id]
 
@@ -207,21 +225,36 @@ class OTPHandler:
         """
         Broadcasts stylish OTP card to the configured Telegram OTP Group/Channel.
         """
-        otp_group_id = db.get_setting("otp_group_id", "")
+        try:
+            otp_group_id = db.get_setting("otp_group_id", "")
+        except Exception as e:
+            logger.warning(f"⚠️ Failed to load otp_group_id setting: {e}")
+            otp_group_id = ""
+
         if not otp_group_id:
             logger.warning("⚠️ OTP Group ID not set in admin settings. Skipping group forward.")
             return
 
         masked_num = self._mask_phone_number(phone_number)
 
-        group_text = OTP_GROUP_FORWARD_TEMPLATE.format(
-            icon=service_icon,
-            service_name=service_name,
-            flag=flag,
-            country_name=country_name,
-            masked_number=masked_num,
-            otp_code=otp_code
-        )
+        try:
+            group_text = OTP_GROUP_FORWARD_TEMPLATE.format(
+                icon=service_icon,
+                service_name=service_name,
+                flag=flag,
+                country_name=country_name,
+                masked_number=masked_num,
+                otp_code=otp_code
+            )
+        except Exception as fmt_err:
+            logger.error(f"❌ Error formatting group OTP text: {fmt_err}")
+            group_text = (
+                f"✨ <b>NEW OTP RECEIVED! 🎉</b>\n\n"
+                f"{service_icon} <b>Service:</b> {service_name}\n"
+                f"{flag} <b>Country:</b> {country_name}\n"
+                f"📱 <b>Number:</b> <code>{masked_num}</code>\n"
+                f"🔑 <b>OTP:</b> <code>{otp_code}</code>"
+            )
 
         try:
             await context.bot.send_message(
@@ -230,8 +263,15 @@ class OTPHandler:
                 parse_mode="HTML"
             )
             logger.info(f"✅ Forwarded OTP to group ID: {otp_group_id}")
+        except RetryAfter as ra:
+            logger.warning(f"⚠️ Flood control exceeded, retrying in {ra.retry_after} seconds.")
+            await asyncio.sleep(ra.retry_after)
+            try:
+                await context.bot.send_message(chat_id=otp_group_id, text=group_text, parse_mode="HTML")
+            except Exception:
+                pass
         except Exception as e:
-            logger.error(f"❌ Failed to forward OTP to group: {e}")
+            logger.error(f"❌ Failed to forward OTP to central group: {e}")
 
     # =========================================================================
     # 🎨 HELPER PARSERS & UTILITIES
@@ -239,13 +279,13 @@ class OTPHandler:
     async def _notify_order_expired(self, chat_id: int, message_id: int, context: ContextTypes.DEFAULT_TYPE) -> None:
         """Sends clean timeout/expired message state."""
         expired_text = (
-            "⏳ <b>Order Expired!</b>\n\n"
-            "❌ No OTP was received within the timeframe.\n"
-            "<i>Your balance was not charged. Please try again!</i>"
+            "<b>⏳ ORDER TIMEOUT / EXPIRED! 🔴</b>\n\n"
+            "❌ <i>No OTP code was received within the allocated time window.</i>\n\n"
+            "💰 <b>Your balance was not charged.</b> Please feel free to request another number!"
         )
         expired_keyboard = InlineKeyboardMarkup([
-            [InlineKeyboardButton("🔄 Try Again", callback_data="nav_get_number")],
-            [InlineKeyboardButton("🔙 Main Menu", callback_data="nav_main_menu")]
+            [InlineKeyboardButton("🔄 Try Again ⚡", callback_data="nav_get_number")],
+            [InlineKeyboardButton("🔙 Main Menu 🚀", callback_data="nav_main_menu")]
         ])
         try:
             await context.bot.edit_message_text(
@@ -260,25 +300,31 @@ class OTPHandler:
 
     def _get_country_flag(self, country_code: str) -> str:
         """Retrieves country flag from registry or fallback."""
+        if not country_code:
+            return "🌐"
         for c in DEFAULT_COUNTRIES:
-            if c["code"].upper() == country_code.upper():
+            if c.get("code", "").upper() == country_code.upper():
                 return c.get("flag", "🌐")
         return "🌐"
 
     def _get_service_info(self, service_key: str) -> Tuple[str, str]:
         """Retrieves service icon and display name."""
+        if not service_key:
+            return "📱", "Service"
         for s in DEFAULT_SERVICES:
-            if s["key"].lower() == service_key.lower():
+            if s.get("key", "").lower() == service_key.lower():
                 return s.get("icon", "📱"), s.get("name", service_key.title())
         return "📱", service_key.upper()
 
     def _mask_phone_number(self, phone: str) -> str:
         """Masks central digits of phone number for user privacy."""
-        clean = phone.replace("+", "")
+        if not phone:
+            return "xxxx"
+        clean = phone.replace("+", "").strip()
         if len(clean) > 7:
             return f"+{clean[:4]}****{clean[-3:]}"
         return phone
 
 # Export Singleton Instance
 otp_handler = OTPHandler()
-  
+        
