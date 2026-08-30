@@ -1,3 +1,4 @@
+import re
 import pyotp
 import random
 import logging
@@ -5,8 +6,81 @@ from aiogram import types, Dispatcher
 from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 from database import db
 from config import BOT_USERNAME
+from keyboards import kb
 
 logger = logging.getLogger("ToolsEngine")
+
+# ==============================================================================
+# 🇺🇸 USA NAME GENERATOR DATASETS (MASSIVE COLLECTION)
+# ==============================================================================
+USA_MALE_FIRST_NAMES = [
+    "James", "John", "Robert", "Michael", "William", "David", "Richard", "Joseph", "Thomas", "Charles",
+    "Christopher", "Daniel", "Matthew", "Anthony", "Mark", "Donald", "Steven", "Paul", "Andrew", "Joshua",
+    "Kenneth", "Kevin", "Brian", "George", "Timothy", "Ronald", "Edward", "Jason", "Jeffrey", "Ryan",
+    "Jacob", "Gary", "Nicholas", "Eric", "Jonathan", "Stephen", "Larry", "Justin", "Scott", "Brandon",
+    "Benjamin", "Samuel", "Gregory", "Alexander", "Frank", "Patrick", "Raymond", "Jack", "Dennis", "Jerry"
+]
+
+USA_FEMALE_FIRST_NAMES = [
+    "Mary", "Patricia", "Jennifer", "Linda", "Elizabeth", "Barbara", "Susan", "Jessica", "Sarah", "Karen",
+    "Lisa", "Nancy", "Betty", "Sandra", "Margaret", "Ashley", "Kimberly", "Emily", "Donna", "Michelle",
+    "Carol", "Amanda", "Dorothy", "Melissa", "Deborah", "Stephanie", "Rebecca", "Sharon", "Laura", "Cynthia",
+    "Kathleen", "Amy", "Angela", "Shirley", "Anna", "Brenda", "Pamela", "Emma", "Nicole", "Helen",
+    "Samantha", "Katherine", "Christine", "Debra", "Rachel", "Carolyn", "Janet", "Catherine", "Maria", "Heather"
+]
+
+USA_LAST_NAMES = [
+    "Smith", "Johnson", "Williams", "Brown", "Jones", "Garcia", "Miller", "Davis", "Rodriguez", "Martinez",
+    "Hernandez", "Lopez", "Gonzalez", "Wilson", "Anderson", "Thomas", "Taylor", "Moore", "Jackson", "Martin",
+    "Lee", "Perez", "Thompson", "White", "Harris", "Sanchez", "Clark", "Ramirez", "Lewis", "Robinson",
+    "Walker", "Young", "Allen", "King", "Wright", "Scott", "Torres", "Nguyen", "Hill", "Flores",
+    "Green", "Adams", "Nelson", "Baker", "Hall", "Rivera", "Campbell", "Mitchell", "Carter", "Roberts"
+]
+
+# ==============================================================================
+# 🔍 REGEX OTP EXTRACTION & PHONE VALIDATION ENGINES
+# ==============================================================================
+def extract_otp_code(text: str) -> str:
+    """
+    Extracts 4-8 digit numeric OTP codes from raw SMS bodies using advanced Regex.
+    """
+    if not text:
+        return ""
+    
+    # Priority Match: Code prefixed with explicit labels
+    match = re.search(r'(?:code|otp|is|pin|verification)\s*[:\-=\s]?\s*(\d{4,8})', text, re.IGNORECASE)
+    if match:
+        return match.group(1)
+
+    # Fallback Match: Any standalone 4 to 8 digit sequence
+    fallback = re.search(r'\b\d{4,8}\b', text)
+    if fallback:
+        return fallback.group(0)
+
+    return ""
+
+def mask_phone_number(phone: str) -> str:
+    """
+    Masks sensitive characters in a phone number for user privacy.
+    Example: +8801712345678 -> +88017****5678
+    """
+    clean_phone = str(phone).strip()
+    if len(clean_phone) <= 6:
+        return clean_phone
+    
+    prefix = clean_phone[:6]
+    suffix = clean_phone[-4:]
+    masked_part = "*" * (len(clean_phone) - 10)
+    return f"{prefix}{masked_part}{suffix}"
+
+def validate_bd_phone(phone: str) -> bool:
+    """
+    Validates standard Bangladeshi phone number formats.
+    Matches: 013-019 (11 digits) or +88013-+88019 (14 digits)
+    """
+    clean_phone = str(phone).strip().replace(" ", "").replace("-", "")
+    pattern = r'^(?:\+?88)?01[3-9]\d{8}$'
+    return bool(re.match(pattern, clean_phone))
 
 # ==============================================================================
 # 💳 1. BALANCE & WALLET DASHBOARD (BDT AUTO CONVERSION)
@@ -83,19 +157,20 @@ async def refresh_wallet_callback(query: types.CallbackQuery):
 # ==============================================================================
 async def cmd_tools_menu(message: types.Message):
     """
-    Presents the utility tools menu (2FA, USA Profile generator, etc.).
+    Presents the utility tools menu (2FA, USA Profile generator, BD Phone Checker, etc.).
     """
     tools_caption = (
         f"<b>🛠️ ADVANCED UTILITY TOOLS CENTER ⚡</b>\n\n"
         f"<i>Choose a tool below to assist with your online verification tasks:</i>\n\n"
         f"🔑 <b>2FA TOTP Generator:</b> Get 6-digit live codes from secret keys instantly.\n"
-        f"👤 <b>USA Profile Generator:</b> Generate authentic American identities for signups."
+        f"👤 <b>USA Profile Generator:</b> Generate authentic American identities for signups.\n"
+        f"🇧🇩 <b>BD Number Validator:</b> Verify valid Bangladeshi phone numbers."
     )
     
     keyboard = InlineKeyboardMarkup(row_width=1)
     keyboard.add(
         InlineKeyboardButton("🔑 2FA TOTP Code Generator ⚙️", callback_data="tool_2fa_prompt"),
-        InlineKeyboardButton("👤 USA Name & Profile Generator 🇺🇸", callback_data="tool_name_gen"),
+        InlineKeyboardButton("👤 USA Name & Profile Generator 🇺🇸", callback_data="nav_usa_name_menu"),
         InlineKeyboardButton("❌ Close Tools", callback_data="close_tools")
     )
 
@@ -148,37 +223,61 @@ async def handle_2fa_generation(message: types.Message):
         )
 
 # ==============================================================================
-# 🇺🇸 3. USA NAME & PROFILE GENERATOR
+# 🇺🇸 3. USA NAME GENERATOR MENU & CALLBACKS
 # ==============================================================================
-async def tool_name_generator_callback(query: types.CallbackQuery):
+async def cmd_usa_name_menu(message: types.Message):
     """
-    Generates realistic American names and profile data for signups.
+    Displays the Gender Selection Menu when USA Name is clicked.
     """
-    first_names = ["James", "John", "Robert", "Michael", "William", "David", "Richard", "Joseph", "Thomas", "Charles", "Mary", "Patricia", "Jennifer", "Linda", "Elizabeth", "Barbara", "Susan", "Jessica", "Sarah", "Karen"]
-    last_names = ["Smith", "Johnson", "Williams", "Brown", "Jones", "Miller", "Davis", "Garcia", "Rodriguez", "Wilson", "Martinez", "Anderson", "Taylor", "Thomas", "Hernandez", "Moore", "Martin", "Jackson", "Thompson", "White"]
+    caption = (
+        "<b>🇺🇸 USA NAME GENERATOR 🎭</b>\n\n"
+        "<i>Please select your desired gender below to generate realistic American identities:</i> 👇"
+    )
+    keyboard = kb.usa_name_generator_keyboard()
     
-    fname = random.choice(first_names)
-    lname = random.choice(last_names)
-    age = random.randint(21, 48)
-    city = random.choice(["New York, NY", "Los Angeles, CA", "Chicago, IL", "Houston, TX", "Phoenix, AZ", "Philadelphia, PA"])
+    if hasattr(message, "edit_text"):
+        await message.edit_text(caption, reply_markup=keyboard, parse_mode="HTML")
+    else:
+        await message.answer(caption, reply_markup=keyboard, parse_mode="HTML")
+
+async def generate_usa_name_callback(query: types.CallbackQuery):
+    """
+    Generates dynamic Male/Female USA names with 1-tap single click copy formatting.
+    """
+    data = query.data  # "usa_gen_male" or "usa_gen_female"
+    gender = "male" if "male" in data else "female"
     
-    name_text = (
-        f"<b>🇺🇸 USA PROFILE & NAME GENERATOR 📋</b>\n\n"
-        f"👤 <b>Full Name:</b> <code>{fname} {lname}</code>\n"
-        f"🎂 <b>Age:</b> <code>{age} Years Old</code>\n"
-        f"📍 <b>Location:</b> <code>{city}</code>\n"
-        f"📧 <b>Dummy Email:</b> <code>{fname.lower()}.{lname.lower()}{random.randint(100,999)}@gmail.com</code>\n\n"
-        f"<i>✨ Click any detail above to copy directly for your verifications! 🚀</i>"
+    if gender == "male":
+        first_name = random.choice(USA_MALE_FIRST_NAMES)
+        gender_icon = "👨"
+        gender_title = "Male"
+    else:
+        first_name = random.choice(USA_FEMALE_FIRST_NAMES)
+        gender_icon = "👩"
+        gender_title = "Female"
+
+    last_name = random.choice(USA_LAST_NAMES)
+    full_name = f"{first_name} {last_name}"
+
+    response_text = (
+        f"<b>🇺🇸 USA IDENTITY GENERATED {gender_icon}</b>\n\n"
+        f"<b>Selected Gender:</b> {gender_title} {gender_icon}\n"
+        f"━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+        f"🔹 <b>First Name:</b> <code>{first_name}</code>\n"
+        f"🔹 <b>Last Name:</b> <code>{last_name}</code>\n"
+        f"━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+        f"👤 <b>Full Name:</b> <code>{full_name}</code>\n"
+        f"━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n"
+        f"<i>💡 Tap on any name above to copy instantly! ⚡</i>"
     )
 
-    keyboard = InlineKeyboardMarkup(row_width=2)
-    keyboard.add(
-        InlineKeyboardButton("🔄 Generate Another ⚡", callback_data="tool_name_gen"),
-        InlineKeyboardButton("« Back to Tools", callback_data="back_to_tools")
-    )
+    keyboard = kb.usa_name_action_keyboard(gender)
 
-    await query.message.edit_text(name_text, reply_markup=keyboard, parse_mode="HTML")
-    await query.answer()
+    try:
+        await query.message.edit_text(response_text, reply_markup=keyboard, parse_mode="HTML")
+    except Exception:
+        pass
+    await query.answer("✨ New USA Name Generated!")
 
 # ==============================================================================
 # 🎁 4. REFERRAL & SUPPORT SYSTEM
@@ -226,18 +325,21 @@ async def cmd_support_center(message: types.Message):
 # 🔌 HANDLER REGISTRATION FUNCTION
 # ==============================================================================
 def register_tools_handlers(dp: Dispatcher):
-    dp.register_message_handler(cmd_my_balance, lambda m: m.text == "💳 My Balance")
+    dp.register_message_handler(cmd_my_balance, lambda m: m.text in ["💳 My Balance", "👤 My Account"])
     dp.register_callback_query_handler(refresh_wallet_callback, lambda c: c.data == "refresh_wallet")
     
-    dp.register_message_handler(cmd_tools_menu, lambda m: m.text == "🛠️ Tools & 2FA")
+    dp.register_message_handler(cmd_tools_menu, lambda m: m.text in ["🛠️ Tools & 2FA", "🛡️ 2FA", "🛡️ 2FA Engine"])
     dp.register_callback_query_handler(tool_2fa_prompt_callback, lambda c: c.data == "tool_2fa_prompt")
-    dp.register_callback_query_handler(tool_name_generator_callback, lambda c: c.data == "tool_name_gen")
+    
+    # USA Name Generator Handlers
+    dp.register_message_handler(cmd_usa_name_menu, lambda m: m.text in ["🇺🇸 USA Name", "🇺🇸 USA Name Generator"])
+    dp.register_callback_query_handler(lambda c: cmd_usa_name_menu(c.message), lambda c: c.data == "nav_usa_name_menu")
+    dp.register_callback_query_handler(generate_usa_name_callback, lambda c: c.data in ["usa_gen_male", "usa_gen_female"])
     
     dp.register_message_handler(handle_2fa_generation, lambda m: m.text and len(m.text.strip()) >= 8 and not m.text.startswith("/"))
     
     dp.register_message_handler(cmd_free_bonus, lambda m: m.text == "🎁 Free Bonus")
-    dp.register_message_handler(cmd_support_center, lambda m: m.text == "📞 Support Center")
+    dp.register_message_handler(cmd_support_center, lambda m: m.text in ["📞 Support Center", "⚡ Support", "☎️ Support"])
     
     dp.register_callback_query_handler(lambda q: q.message.edit_text("<i>Tools menu closed.</i> ❌", reply_markup=None, parse_mode="HTML"), lambda c: c.data == "close_tools")
     dp.register_callback_query_handler(lambda c: cmd_tools_menu(c.message), lambda c: c.data == "back_to_tools")
-    
