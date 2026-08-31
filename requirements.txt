@@ -1,25 +1,4 @@
-# Telegram Bot Architecture Engine (v20+ Async)
-python-telegram-bot==20.8
-
-# Asynchronous HTTP Requests & API Gateway (VoltxSMS)
-aiohttp==3.9.3
-aiosignal==1.3.1
-frozenlist==1.4.1
-multidict==6.0.5
-yarl==1.9.4
-idna==3.6
-certifi==2024.2.2
-
-# Async MongoDB Driver & Database Engine
-motor==3.3.2
-pymongo==4.6.1
-
-# Security & Multi-Factor OTP Verification
-pyotp==2.9.0
-
-# Dynamic Data Validation & Typed Settings
-pydantic==2.5.3
-typing-extensions==4.10.0
-
-# Render Web Service Engine (Gunicorn Async Server for Health Checks)
-gunicorn==21.2.0
+python-telegram-bot==20.7
+flask
+httpx
+pyotp
