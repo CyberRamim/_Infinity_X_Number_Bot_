@@ -979,4 +979,454 @@ class Utils:
         return f"""
 ✅ **𝐅𝐎𝐑𝐂𝐄 𝐉𝐎𝐈𝐍 𝐂𝐎𝐍𝐅𝐈𝐆𝐔𝐑𝐄𝐃!**
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━
-📢 Channel/Group ID
+📢 Channel/Group ID And Link Set Successfully!
+━━━━━━━━━━━━━━━━━━━━━━━━━━━
+{self.UNICORN} @Infinity_X_Number_Bot
+"""
+    
+    def format_otp_group_config(self, group_id: str) -> str:
+        """Format OTP group config"""
+        status = f"{self.SUCCESS} Set" if group_id else f"{self.ERROR} Not Set"
+        
+        return f"""
+📢 **𝐎𝐓𝐏 𝐆𝐑𝐎𝐔𝐏 𝐂𝐎𝐍𝐅𝐈𝐆**
+━━━━━━━━━━━━━━━━━━━━━━━━━━━
+📎 **Group ID:** {group_id or 'Not Set'} {status}
+━━━━━━━━━━━━━━━━━━━━━━━━━━━
+{self.UNICORN} @Infinity_X_Number_Bot
+"""
+    
+    def format_api_key_config(self, api_key: str) -> str:
+        """Format API key config"""
+        status = f"{self.SUCCESS} Set" if api_key else f"{self.ERROR} Not Set"
+        hidden_key = f"{api_key[:6]}...{api_key[-4:]}" if api_key else 'Not Set'
+        
+        return f"""
+🔑 **𝐀𝐏𝐈 𝐊𝐄𝐘 𝐂𝐎𝐍𝐅𝐈𝐆**
+━━━━━━━━━━━━━━━━━━━━━━━━━━━
+📎 **API Key:** {hidden_key} {status}
+━━━━━━━━━━━━━━━━━━━━━━━━━━━
+{self.UNICORN} @Infinity_X_Number_Bot
+"""
+    
+    def format_rate_config(self, rate: float, min_withdraw: float, cooldown: int) -> str:
+        """Format rate config"""
+        return f"""
+💰 **𝐑𝐀𝐓𝐄 𝐂𝐎𝐍𝐅𝐈𝐆𝐔𝐑𝐀𝐓𝐈𝐎𝐍**
+━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔑 **OTP Rate:** {rate:.2f} TK
+💳 **Min Withdraw:** {min_withdraw:.0f} TK
+⏱️ **Cooldown:** {cooldown}s
+━━━━━━━━━━━━━━━━━━━━━━━━━━━
+{self.UNICORN} @Infinity_X_Number_Bot
+"""
+    
+    def format_country_manager(self, countries: List, active: List) -> str:
+        """Format country manager"""
+        return f"""
+🌍 **𝐂𝐎𝐔𝐍𝐓𝐑𝐘 𝐌𝐀𝐍𝐀𝐆𝐄𝐑**
+━━━━━━━━━━━━━━━━━━━━━━━━━━━
+📊 **Total Countries:** {len(countries)}
+🟢 **Active:** {len(active)}
+━━━━━━━━━━━━━━━━━━━━━━━━━━━
+{self.UNICORN} @Infinity_X_Number_Bot
+"""
+    
+    def format_service_manager(self, services: List, active: List) -> str:
+        """Format service manager"""
+        return f"""
+📋 **𝐒𝐄𝐑𝐕𝐈𝐂𝐄 𝐌𝐀𝐍𝐀𝐆𝐄𝐑**
+━━━━━━━━━━━━━━━━━━━━━━━━━━━
+📊 **Total Services:** {len(services)}
+🟢 **Active:** {len(active)}
+━━━━━━━━━━━━━━━━━━━━━━━━━━━
+{self.UNICORN} @Infinity_X_Number_Bot
+"""
+    
+    def format_range_manager(self, service: str, ranges: List) -> str:
+        """Format range manager"""
+        text = f"""
+📎 **{service.upper()} RANGE MANAGER**
+━━━━━━━━━━━━━━━━━━━━━━━━━━━
+"""
+        for r in ranges:
+            text += f"  {self.RANGE} {r.get('range', '')}\n"
+        
+        text += f"""
+━━━━━━━━━━━━━━━━━━━━━━━━━━━
+{self.UNICORN} @Infinity_X_Number_Bot
+"""
+        return text
+    
+    def format_range_added(self, service: str, range_str: str) -> str:
+        """Format range added message"""
+        return f"""
+✅ **𝐑𝐀𝐍𝐆𝐄 𝐀𝐃𝐃𝐄𝐃!**
+━━━━━━━━━━━━━━━━━━━━━━━━━━━
+📋 **Service:** {service.upper()}
+📎 **Range:** {range_str}
+━━━━━━━━━━━━━━━━━━━━━━━━━━━
+{self.UNICORN} @Infinity_X_Number_Bot
+"""
+    
+    def format_support_info(self) -> str:
+        """Format support info"""
+        return f"""
+🆘 **𝐒𝐔𝐏𝐏𝐎𝐑𝐓 𝐈𝐍𝐅𝐎**
+━━━━━━━━━━━━━━━━━━━━━━━━━━━
+📌 **For any issues, contact:**
+
+👤 **Admin:** @YourAdminUsername
+📱 **Support Group:** t.me/YourSupportGroup
+━━━━━━━━━━━━━━━━━━━━━━━━━━━
+{self.UNICORN} @Infinity_X_Number_Bot
+"""
+    
+    def format_withdraw_request_display(self, request: Dict) -> str:
+        """Format withdraw request display"""
+        user_id = request.get('user_id')
+        username = request.get('username', 'Unknown')
+        amount = request.get('amount', 0)
+        method = request.get('method', 'Unknown')
+        account = request.get('account', 'N/A')
+        time_str = request.get('created_at', datetime.now()).strftime('%I:%M %p')
+        
+        return f"""
+💳 **𝐖𝐈𝐓𝐇𝐃𝐑𝐀𝐖 𝐑𝐄𝐐𝐔𝐄𝐒𝐓**
+━━━━━━━━━━━━━━━━━━━━━━━━━━━
+👤 {username} (ID: {user_id})
+💰 {amount:.2f} TK
+📱 {method.upper()}
+📝 {account}
+🕐 {time_str}
+━━━━━━━━━━━━━━━━━━━━━━━━━━━
+"""
+    
+    def format_withdraw_approved(self, amount: float, method: str) -> str:
+        """Format withdraw approved message for user"""
+        return f"""
+✅ **𝐖𝐈𝐓𝐇𝐃𝐑𝐀𝐖 𝐂𝐎𝐍𝐅𝐈𝐑𝐌𝐄𝐃!**
+━━━━━━━━━━━━━━━━━━━━━━━━━━━
+💰 {amount:.2f} TK Successfully Paid
+📱 Method: {method.upper()}
+━━━━━━━━━━━━━━━━━━━━━━━━━━━
+{self.UNICORN} @Infinity_X_Number_Bot
+"""
+    
+    def format_withdraw_rejected(self, amount: float, method: str) -> str:
+        """Format withdraw rejected message for user"""
+        return f"""
+❌ **𝐖𝐈𝐓𝐇𝐃𝐑𝐀𝐖 𝐑𝐄𝐐𝐔𝐄𝐒𝐓 𝐑𝐄𝐉𝐄𝐂𝐓𝐄𝐃!**
+━━━━━━━━━━━━━━━━━━━━━━━━━━━
+💰 {amount:.2f} TK
+📱 Method: {method.upper()}
+━━━━━━━━━━━━━━━━━━━━━━━━━━━
+📌 Please contact support for more info.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━
+{self.UNICORN} @Infinity_X_Number_Bot
+"""
+    
+    def format_bot_status(self, stats: Dict) -> str:
+        """Format bot status message"""
+        return f"""
+📊 **𝐁𝐎𝐓 𝐒𝐓𝐀𝐓𝐔𝐒**
+━━━━━━━━━━━━━━━━━━━━━━━━━━━
+👥 **Total Users:** {stats.get('total_users', 0)}
+🟢 **Active Users:** {stats.get('active_users', 0)}
+💰 **Total Balance:** {stats.get('total_balance', 0):.2f} TK
+📱 **Today's OTP:** {stats.get('today_otp', 0)}
+💳 **Pending Withdraws:** {stats.get('pending_withdraws', 0)}
+━━━━━━━━━━━━━━━━━━━━━━━━━━━
+{self.UNICORN} @Infinity_X_Number_Bot
+"""
+    
+    def format_maintenance_menu(self, is_enabled: bool) -> str:
+        """Format maintenance menu"""
+        status = f"{self.SUCCESS} ON" if is_enabled else f"{self.ERROR} OFF"
+        color = "🟢" if is_enabled else "🔴"
+        
+        return f"""
+🔧 **𝐌𝐀𝐈𝐍𝐓𝐄𝐍𝐀𝐍𝐂𝐄 𝐌𝐎𝐃𝐄**
+━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Status: {color} {status}
+━━━━━━━━━━━━━━━━━━━━━━━━━━━
+{self.UNICORN} @Infinity_X_Number_Bot
+"""
+    
+    def format_maintenance_toggled(self, is_enabled: bool) -> str:
+        """Format maintenance toggled message"""
+        status = "ENABLED" if is_enabled else "DISABLED"
+        emoji = self.SUCCESS if is_enabled else self.ERROR
+        
+        return f"""
+{emoji} **𝐌𝐀𝐈𝐍𝐓𝐄𝐍𝐀𝐍𝐂𝐄 𝐌𝐎𝐃𝐄 {status}!**
+━━━━━━━━━━━━━━━━━━━━━━━━━━━
+📌 Maintenance mode has been {status}.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━
+{self.UNICORN} @Infinity_X_Number_Bot
+"""
+    
+    def format_withdraw_account_input(self, method: str, amount: float) -> str:
+        """Format withdraw account input message"""
+        return f"""
+📝 **𝐄𝐍𝐓𝐄𝐑 {method.upper()} 𝐀𝐂𝐂𝐎𝐔𝐍𝐓**
+━━━━━━━━━━━━━━━━━━━━━━━━━━━
+💰 Amount: {amount:.2f} TK
+📱 Method: {method.upper()}
+
+Please send your {method.upper()} account number:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━
+{self.UNICORN} @Infinity_X_Number_Bot
+"""
+    
+    def format_admin_withdraw_notification(self, user_id: int, username: str, amount: float, method: str, account: str) -> str:
+        """Format admin withdraw notification"""
+        return f"""
+{self.BELL} **𝐍𝐄𝐖 𝐖𝐈𝐓𝐇𝐃𝐑𝐀𝐖 𝐑𝐄𝐐𝐔𝐄𝐒𝐓!**
+━━━━━━━━━━━━━━━━━━━━━━━━━━━
+👤 User: {username} (ID: {user_id})
+💰 Amount: {amount:.2f} TK
+📱 Method: {method.upper()}
+📝 Account: {account}
+━━━━━━━━━━━━━━━━━━━━━━━━━━━
+📌 Go to Admin Panel to approve/reject.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━
+"""
+    
+    def format_help_text(self) -> str:
+        """Format help text"""
+        return f"""
+🆘 **𝐇𝐄𝐋𝐏 𝐂𝐄𝐍𝐓𝐄𝐑**
+━━━━━━━━━━━━━━━━━━━━━━━━━━━
+📌 **Available Commands:**
+
+/start - Start the bot
+/help - Show this help
+/balance - Check your balance
+/withdraw - Withdraw money
+/admin - Admin panel (Admins only)
+/status - Bot status
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━
+📌 **How to earn:**
+1. Click "Get Number"
+2. Select Service
+3. Select Country
+4. Get Numbers
+5. Wait for OTP
+6. Earn 0.40 TK per OTP
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━
+📌 **Minimum Withdraw:** 50 TK
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━
+{self.UNICORN} @Infinity_X_Number_Bot
+"""
+    
+    def get_country_name(self, code: str) -> str:
+        """Get country name from code"""
+        country_map = {
+    'AD': 'Andorra',
+    'AE': 'United Arab Emirates',
+    'AF': 'Afghanistan',
+    'AG': 'Antigua and Barbuda',
+    'AL': 'Albania',
+    'AM': 'Armenia',
+    'AO': 'Angola',
+    'AR': 'Argentina',
+    'AT': 'Austria',
+    'AU': 'Australia',
+    'AZ': 'Azerbaijan',
+    'BA': 'Bosnia and Herzegovina',
+    'BB': 'Barbados',
+    'BD': 'Bangladesh',
+    'BE': 'Belgium',
+    'BF': 'Burkina Faso',
+    'BG': 'Bulgaria',
+    'BH': 'Bahrain',
+    'BI': 'Burundi',
+    'BJ': 'Benin',
+    'BN': 'Brunei',
+    'BO': 'Bolivia',
+    'BR': 'Brazil',
+    'BS': 'Bahamas',
+    'BT': 'Bhutan',
+    'BW': 'Botswana',
+    'BY': 'Belarus',
+    'BZ': 'Belize',
+    'CA': 'Canada',
+    'CD': 'Congo (Kinshasa)',
+    'CF': 'Central African Republic',
+    'CG': 'Congo (Brazzaville)',
+    'CH': 'Switzerland',
+    'CI': 'Ivory Coast',
+    'CL': 'Chile',
+    'CM': 'Cameroon',
+    'CN': 'China',
+    'CO': 'Colombia',
+    'CR': 'Costa Rica',
+    'CU': 'Cuba',
+    'CV': 'Cape Verde',
+    'CY': 'Cyprus',
+    'CZ': 'Czech Republic',
+    'DE': 'Germany',
+    'DJ': 'Djibouti',
+    'DK': 'Denmark',
+    'DM': 'Dominica',
+    'DO': 'Dominican Republic',
+    'DZ': 'Algeria',
+    'EC': 'Ecuador',
+    'EE': 'Estonia',
+    'EG': 'Egypt',
+    'ER': 'Eritrea',
+    'ES': 'Spain',
+    'ET': 'Ethiopia',
+    'FI': 'Finland',
+    'FJ': 'Fiji',
+    'FM': 'Micronesia',
+    'FR': 'France',
+    'GA': 'Gabon',
+    'GB': 'United Kingdom',
+    'GD': 'Grenada',
+    'GE': 'Georgia',
+    'GH': 'Ghana',
+    'GM': 'Gambia',
+    'GN': 'Guinea',
+    'GQ': 'Equatorial Guinea',
+    'GR': 'Greece',
+    'GT': 'Guatemala',
+    'GW': 'Guinea-Bissau',
+    'GY': 'Guyana',
+    'HN': 'Honduras',
+    'HR': 'Croatia',
+    'HT': 'Haiti',
+    'HU': 'Hungary',
+    'ID': 'Indonesia',
+    'IE': 'Ireland',
+    'IL': 'Israel',
+    'IN': 'India',
+    'IQ': 'Iraq',
+    'IR': 'Iran',
+    'IS': 'Iceland',
+    'IT': 'Italy',
+    'JM': 'Jamaica',
+    'JO': 'Jordan',
+    'JP': 'Japan',
+    'KE': 'Kenya',
+    'KG': 'Kyrgyzstan',
+    'KH': 'Cambodia',
+    'KI': 'Kiribati',
+    'KM': 'Comoros',
+    'KN': 'Saint Kitts and Nevis',
+    'KP': 'North Korea',
+    'KR': 'South Korea',
+    'KW': 'Kuwait',
+    'KZ': 'Kazakhstan',
+    'LA': 'Laos',
+    'LB': 'Lebanon',
+    'LC': 'Saint Lucia',
+    'LI': 'Liechtenstein',
+    'LK': 'Sri Lanka',
+    'LR': 'Liberia',
+    'LS': 'Lesotho',
+    'LT': 'Lithuania',
+    'LU': 'Luxembourg',
+    'LV': 'Latvia',
+    'LY': 'Libya',
+    'MA': 'Morocco',
+    'MC': 'Monaco',
+    'MD': 'Moldova',
+    'ME': 'Montenegro',
+    'MG': 'Madagascar',
+    'MH': 'Marshall Islands',
+    'MK': 'North Macedonia',
+    'ML': 'Mali',
+    'MM': 'Myanmar',
+    'MN': 'Mongolia',
+    'MR': 'Mauritania',
+    'MT': 'Malta',
+    'MU': 'Mauritius',
+    'MV': 'Maldives',
+    'MW': 'Malawi',
+    'MX': 'Mexico',
+    'MY': 'Malaysia',
+    'MZ': 'Mozambique',
+    'NA': 'Namibia',
+    'NE': 'Niger',
+    'NG': 'Nigeria',
+    'NI': 'Nicaragua',
+    'NL': 'Netherlands',
+    'NO': 'Norway',
+    'NP': 'Nepal',
+    'NR': 'Nauru',
+    'NZ': 'New Zealand',
+    'OM': 'Oman',
+    'PA': 'Panama',
+    'PE': 'Peru',
+    'PG': 'Papua New Guinea',
+    'PH': 'Philippines',
+    'PK': 'Pakistan',
+    'PL': 'Poland',
+    'PS': 'Palestine',
+    'PT': 'Portugal',
+    'PW': 'Palau',
+    'PY': 'Paraguay',
+    'QA': 'Qatar',
+    'RO': 'Romania',
+    'RS': 'Serbia',
+    'RU': 'Russia',
+    'RW': 'Rwanda',
+    'SA': 'Saudi Arabia',
+    'SB': 'Solomon Islands',
+    'SC': 'Seychelles',
+    'SD': 'Sudan',
+    'SE': 'Sweden',
+    'SG': 'Singapore',
+    'SI': 'Slovenia',
+    'SK': 'Slovakia',
+    'SL': 'Sierra Leone',
+    'SM': 'San Marino',
+    'SN': 'Senegal',
+    'SO': 'Somalia',
+    'SR': 'Suriname',
+    'SS': 'South Sudan',
+    'ST': 'Sao Tome and Principe',
+    'SV': 'El Salvador',
+    'SY': 'Syria',
+    'SZ': 'Eswatini',
+    'TD': 'Chad',
+    'TG': 'Togo',
+    'TH': 'Thailand',
+    'TJ': 'Tajikistan',
+    'TL': 'East Timor',
+    'TM': 'Turkmenistan',
+    'TN': 'Tunisia',
+    'TO': 'Tonga',
+    'TR': 'Turkey',
+    'TT': 'Trinidad and Tobago',
+    'TV': 'Tuvalu',
+    'TW': 'Taiwan',
+    'TZ': 'Tanzania',
+    'UA': 'Ukraine',
+    'UG': 'Uganda',
+    'US': 'United States',
+    'UY': 'Uruguay',
+    'UZ': 'Uzbekistan',
+    'VA': 'Vatican City',
+    'VC': 'Saint Vincent and the Grenadines',
+    'VE': 'Venezuela',
+    'VN': 'Vietnam',
+    'VU': 'Vanuatu',
+    'WS': 'Samoa',
+    'XK': 'Kosovo',
+    'YE': 'Yemen',
+    'ZA': 'South Africa',
+    'ZM': 'Zambia',
+    'ZW': 'Zimbabwe',
+}
+        return country_map.get(code.upper(), 'Unknown')
+
+# ====================================================
+# END OF FILE
+# 🦄 Infinity X Number Bot - utils.py
+# ====================================================
