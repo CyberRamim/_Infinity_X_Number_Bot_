@@ -43,7 +43,7 @@ class Database:
     # ================================================
     # INDEXES
     # ================================================
-    def create_indexes(self):
+def create_indexes(self):
     """Create all database indexes for better performance"""
     try:
         # Users collection indexes
