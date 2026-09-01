@@ -18,8 +18,17 @@ import asyncio
 import json
 import time
 from datetime import datetime, timedelta
+
+# ====================================================
+# FLASK FOR WEBHOOK
+# ====================================================
 from flask import Flask, request, jsonify
+
+# ====================================================
+# TELEGRAM IMPORTS
+# ====================================================
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, BotCommand
+from telegram.constants import ParseMode
 from telegram.ext import (
     Application,
     CommandHandler,
@@ -28,7 +37,10 @@ from telegram.ext import (
     filters,
     ContextTypes,
 )
-from telegram.constants import ParseMode
+
+# ====================================================
+# ENVIRONMENT & UTILITY
+# ====================================================
 from dotenv import load_dotenv
 import pytz
 
