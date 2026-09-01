@@ -44,51 +44,51 @@ class Database:
     # INDEXES
     # ================================================
     def create_indexes(self):
-        """Create all database indexes for better performance"""
-        try:
-            # Users collection indexes
-            self.db.users.create_index([("user_id", ASCENDING)], unique=True)
-            self.db.users.create_index([("username", TEXT)])
-            self.db.users.create_index([("joined_date", DESCENDING)])
-            
-            # OTP requests indexes
-            self.db.otp_requests.create_index([("user_id", ASCENDING)])
-            self.db.otp_requests.create_index([("request_id", ASCENDING)], unique=True)
-            self.db.otp_requests.create_index([("status", ASCENDING)])
-            self.db.otp_requests.create_index([("created_at", DESCENDING)])
-            
-            # Withdraw requests indexes
-            self.db.withdraw_requests.create_index([("user_id", ASCENDING)])
-            self.db.withdraw_requests.create_index([("status", ASCENDING)])
-            self.db.withdraw_requests.create_index([("created_at", DESCENDING)])
-            
-            # Settings index
-            self.db.settings.create_index([("_id", ASCENDING)], unique=True)
-            
-            # Countries index
-            self.db.countries.create_index([("code", ASCENDING)], unique=True)
-            self.db.countries.create_index([("name", TEXT)])
-            
-            # Services index
-            self.db.services.create_index([("name", ASCENDING)], unique=True)
-            self.db.services.create_index([("status", ASCENDING)])
-            
-            # Ranges index
-            self.db.ranges.create_index([("service", ASCENDING)])
-            self.db.ranges.create_index([("country_code", ASCENDING)])
-            self.db.ranges.create_index([("rid", ASCENDING)])
-            
-            # Broadcasts index
-            self.db.broadcasts.create_index([("created_at", DESCENDING)])
-            
-            # Logs index
-            self.db.logs.create_index([("created_at", DESCENDING)])
-            self.db.logs.create_index([("user_id", ASCENDING)])
-            self.db.logs.create_index([("action", ASCENDING)])
-            
-            logger.info("✅ All database indexes created successfully!")
-        except Exception as e:
-            logger.error(f"❌ Index creation error: {e}")
+    """Create all database indexes for better performance"""
+    try:
+        # Users collection indexes
+        self.db.users.create_index([("user_id", ASCENDING)], unique=True)
+        self.db.users.create_index([("username", TEXT)])
+        self.db.users.create_index([("joined_date", DESCENDING)])
+        
+        # OTP requests indexes
+        self.db.otp_requests.create_index([("user_id", ASCENDING)])
+        self.db.otp_requests.create_index([("request_id", ASCENDING)], unique=True)
+        self.db.otp_requests.create_index([("status", ASCENDING)])
+        self.db.otp_requests.create_index([("created_at", DESCENDING)])
+        
+        # Withdraw requests indexes
+        self.db.withdraw_requests.create_index([("user_id", ASCENDING)])
+        self.db.withdraw_requests.create_index([("status", ASCENDING)])
+        self.db.withdraw_requests.create_index([("created_at", DESCENDING)])
+        
+        # Settings index
+        self.db.settings.create_index([("_id", ASCENDING)])  # ← unique=True সরান
+        
+        # Countries index
+        self.db.countries.create_index([("code", ASCENDING)], unique=True)
+        self.db.countries.create_index([("name", TEXT)])
+        
+        # Services index
+        self.db.services.create_index([("name", ASCENDING)], unique=True)
+        self.db.services.create_index([("status", ASCENDING)])
+        
+        # Ranges index
+        self.db.ranges.create_index([("service", ASCENDING)])
+        self.db.ranges.create_index([("country_code", ASCENDING)])
+        self.db.ranges.create_index([("rid", ASCENDING)])
+        
+        # Broadcasts index
+        self.db.broadcasts.create_index([("created_at", DESCENDING)])
+        
+        # Logs index
+        self.db.logs.create_index([("created_at", DESCENDING)])
+        self.db.logs.create_index([("user_id", ASCENDING)])
+        self.db.logs.create_index([("action", ASCENDING)])
+        
+        logger.info("✅ All database indexes created successfully!")
+    except Exception as e:
+        logger.error(f"❌ Index creation error: {e}")
     
     # ================================================
     # USERS OPERATIONS
