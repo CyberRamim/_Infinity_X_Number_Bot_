@@ -11,7 +11,8 @@ A complete Telegram OTP Bot with:
 - Auto Country/Service/Range Detection
 ====================================================
 """
-
+# main.py এর একদম শুরুতে এই লাইন যোগ করুন (ইমপোর্টের পর):
+import sys
 import os
 import logging
 import asyncio
@@ -124,10 +125,26 @@ except Exception as e:
 # ====================================================
 # INITIALIZE HANDLERS
 # ====================================================
+print("🔄 Initializing Utils...")
 utils = Utils()
+print("✅ Utils created successfully!")
+
+print("🔄 Initializing Handlers...")
 handlers = Handlers(db, api, utils)
+print("✅ Handlers created successfully!")
+print(f"🔍 Has handle_text_message: {hasattr(handlers, 'handle_text_message')}")
+
+if not hasattr(handlers, 'handle_text_message'):
+    print("❌ CRITICAL ERROR: handle_text_message not found in handlers!")
+    exit(1)
+
+print("🔄 Initializing AdminPanel...")
 admin_panel = AdminPanel(db, api, utils)
+print("✅ AdminPanel created successfully!")
+
+print("🔄 Initializing InlineHandlers...")
 inline_handlers = InlineHandlers(db, api, utils)
+print("✅ InlineHandlers created successfully!")
 
 # ====================================================
 # TELEGRAM APPLICATION SETUP
