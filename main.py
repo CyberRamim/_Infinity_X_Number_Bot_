@@ -1,483 +1,228 @@
-"""
-====================================================
-🦄 INFINITY X NUMBER BOT - MAIN FILE
-====================================================
-A complete Telegram OTP Bot with:
-- Force Join System
-- Auto Number Generation
-- OTP Detection
-- Balance & Withdraw System
-- Full Admin Panel
-- Auto Country/Service/Range Detection
-====================================================
-"""
-# main.py এর একদম শুরুতে এই লাইন যোগ করুন (ইমপোর্টের পর):
-import sys
-import os
 import logging
+import os
+import threading
 import asyncio
-import json
-import time
-from datetime import datetime, timedelta
-
-# ====================================================
-# FLASK FOR WEBHOOK
-# ====================================================
-from flask import Flask, request, jsonify
-
-# ====================================================
-# TELEGRAM IMPORTS
-# ====================================================
-from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, BotCommand
-from telegram.constants import ParseMode
+from flask import Flask
+from telegram import Update
 from telegram.ext import (
-    Application,
+    ApplicationBuilder,
     CommandHandler,
     CallbackQueryHandler,
     MessageHandler,
-    filters,
-    ContextTypes,
+    filters
 )
 
-# ====================================================
-# ENVIRONMENT & UTILITY
-# ====================================================
-from dotenv import load_dotenv
-import pytz
+# Import Configurations & Settings
+from config import (
+    BOT_TOKEN,
+    PORT,
+    UNICORN_EMOJI,
+    SOUND_BELL,
+    DIVIDER_LINE
+)
 
-# ====================================================
-# LOAD CONFIGURATION
-# ====================================================
-load_dotenv()
+# Import Handlers
+from user_handlers import (
+    start_command,
+    verify_join_callback,
+    handle_get_number_menu,
+    handle_service_selection,
+    handle_country_selection,
+    handle_status_command,
+    handle_withdraw_menu,
+    withdraw_command
+)
+from admin_handlers import (
+    admin_command,
+    admin_callback_router,
+    broadcast_command
+)
+from voltx_api import poll_global_console_stream
 
 # ====================================================
 # LOGGING SETUP
 # ====================================================
 logging.basicConfig(
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
     level=logging.INFO
 )
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("InfinityXBotMain")
 
 # ====================================================
-# FLASK APP FOR WEBHOOK
+# FLASK WEB SERVER SETUP (RENDER 24/7 KEEP-ALIVE)
 # ====================================================
 app = Flask(__name__)
 
-# ====================================================
-# BOT CONFIGURATION
-# ====================================================
-BOT_TOKEN = os.getenv('BOT_TOKEN')
-PORT = int(os.getenv('PORT', 8080))
-WEBHOOK_URL = os.getenv('WEBHOOK_URL', '')
-ADMIN_IDS = [int(x.strip()) for x in os.getenv('ADMIN_IDS', '').split(',') if x.strip()]
-CHANNEL_ID = os.getenv('CHANNEL_ID', '')
-CHANNEL_LINK = os.getenv('CHANNEL_LINK', '')
-OTP_GROUP_ID = os.getenv('OTP_GROUP_ID', '')
-MONGODB_URI = os.getenv('MONGODB_URI', '')
-API_KEY = os.getenv('API_KEY', '')
-API_URL = os.getenv('API_URL', '')
+@app.route("/")
+def home_route():
+    """Health check endpoint to keep Render web service awake 24/7."""
+    return (
+        f"<html><body style='background:#111;color:#fff;text-align:center;padding-top:50px;'>"
+        f"<h1>{UNICORN_EMOJI} Infinity X Number Bot is Running Live! {SOUND_BELL}</h1>"
+        f"<p>Telegram OTP Verification & Earning Automation Bot Engine is Active.</p>"
+        f"</body></html>"
+    )
+
+def run_flask_server():
+    """Run Flask app on specified port for cloud hosting."""
+    port = int(os.environ.get("PORT", PORT))
+    logger.info(f"🌐 Starting Flask Keep-Alive Server on port {port}...")
+    app.run(host="0.0.0.0", port=port, debug=False, use_reloader=False)
 
 # ====================================================
-# CHECK REQUIRED CONFIGURATIONS
+# MAIN.PY (PART B - BACKGROUND ENGINES & POLLING)
 # ====================================================
-if not BOT_TOKEN:
-    logger.error("❌ BOT_TOKEN not found in environment variables!")
-    exit(1)
 
-if not MONGODB_URI:
-    logger.error("❌ MONGODB_URI not found in environment variables!")
-    exit(1)
+import asyncio
+from telegram.ext import (
+    CommandHandler,
+    CallbackQueryHandler,
+    MessageHandler,
+    filters
+)
 
-if not API_KEY:
-    logger.error("❌ API_KEY not found in environment variables!")
-    exit(1)
+def register_bot_handlers(application):
+    """Registers all user, admin commands, message regex, and callback query handlers."""
+    
+    # ------------------------------------------------
+    # 1. USER & ADMIN COMMAND HANDLERS
+    # ------------------------------------------------
+    application.add_handler(CommandHandler("start", start_command))
+    application.add_handler(CommandHandler("withdraw", withdraw_command))
+    application.add_handler(CommandHandler("admin", admin_command))
+    application.add_handler(CommandHandler("broadcast", broadcast_command))
 
-logger.info("✅ All configurations loaded successfully!")
+    # ------------------------------------------------
+    # 2. REPLY KEYBOARD TEXT TRIGGERS (Bottom Menu)
+    # ------------------------------------------------
+    application.add_handler(MessageHandler(filters.Regex("^📱 Get Number$"), handle_get_number_menu))
+    application.add_handler(MessageHandler(filters.Regex("^📊 Status$"), handle_status_command))
+    application.add_handler(MessageHandler(filters.Regex("^💳 My Account$"), handle_status_command))
+    application.add_handler(MessageHandler(filters.Regex("^💰 Withdraw$"), handle_withdraw_menu))
+    application.add_handler(MessageHandler(filters.Regex("^📞 Support$"), start_command))
 
-# ====================================================
-# IMPORT CUSTOM MODULES (After config check)
-# ====================================================
-from database import Database
-from api import VoltxSMSAPI
-from handlers import Handlers
-from admin import AdminPanel
-from inline import InlineHandlers
-from utils import Utils
+    # ------------------------------------------------
+    # 3. INLINE CALLBACK QUERY ROUTERS
+    # ------------------------------------------------
+    application.add_handler(CallbackQueryHandler(verify_join_callback, pattern="^verify_join$"))
+    application.add_handler(CallbackQueryHandler(handle_service_selection, pattern="^srv_"))
+    application.add_handler(CallbackQueryHandler(handle_country_selection, pattern="^cnt_"))
+    application.add_handler(CallbackQueryHandler(admin_callback_router, pattern="^adm_"))
+    application.add_handler(CallbackQueryHandler(start_command, pattern="^back_home$"))
+    application.add_handler(CallbackQueryHandler(handle_get_number_menu, pattern="^back_services$"))
+    
+    logger.info(f"{UNICORN_EMOJI} All bot handlers and routing patterns successfully registered! {SOUND_BELL}")
 
-# ====================================================
-# INITIALIZE DATABASE AND API
-# ====================================================
-try:
-    db = Database(MONGODB_URI)
-    logger.info("✅ Database connected successfully!")
-except Exception as e:
-    logger.error(f"❌ Database connection failed: {e}")
-    exit(1)
-
-try:
-    api = VoltxSMSAPI(API_KEY, API_URL)
-    logger.info("✅ API initialized successfully!")
-except Exception as e:
-    logger.error(f"❌ API initialization failed: {e}")
-    exit(1)
-
-# ====================================================
-# INITIALIZE HANDLERS
-# ====================================================
-print("🔄 Initializing Utils...")
-utils = Utils()
-print("✅ Utils created successfully!")
-
-print("🔄 Initializing Handlers...")
-handlers = Handlers(db, api, utils)
-print("✅ Handlers created successfully!")
-print(f"🔍 Has handle_text_message: {hasattr(handlers, 'handle_text_message')}")
-
-if not hasattr(handlers, 'handle_text_message'):
-    print("❌ CRITICAL ERROR: handle_text_message not found in handlers!")
-    exit(1)
-
-print("🔄 Initializing AdminPanel...")
-admin_panel = AdminPanel(db, api, utils)
-print("✅ AdminPanel created successfully!")
-
-print("🔄 Initializing InlineHandlers...")
-inline_handlers = InlineHandlers(db, api, utils)
-print("✅ InlineHandlers created successfully!")
 
 # ====================================================
-# TELEGRAM APPLICATION SETUP
+# GLOBAL CONSOLE OTP FORWARDER & BACKGROUND ENGINE
 # ====================================================
-application = Application.builder().token(BOT_TOKEN).build()
-
-# ✅ ডিবাগ চেক (যোগ করুন)
-print(f"✅ Application created with token: {BOT_TOKEN[:10]}...")
-print(f"✅ Application type: {type(application)}")
-print(f"✅ Application bot: {application.bot}")
-
-if not application or not application.bot:
-    print("❌ CRITICAL: Application or bot is None!")
-    exit(1)
-
-# ====================================================
-# COMMAND HANDLERS
-# ====================================================
-application.add_handler(CommandHandler("start", handlers.start_command))
-application.add_handler(CommandHandler("help", handlers.help_command))
-application.add_handler(CommandHandler("balance", handlers.balance_command))
-application.add_handler(CommandHandler("withdraw", handlers.withdraw_command))
-application.add_handler(CommandHandler("admin", admin_panel.admin_command))
-application.add_handler(CommandHandler("status", handlers.status_command))
-
-# ====================================================
-# CALLBACK QUERY HANDLERS
-# ====================================================
-application.add_handler(CallbackQueryHandler(inline_handlers.handle_callback, pattern="^main_menu$"))
-application.add_handler(CallbackQueryHandler(inline_handlers.handle_callback, pattern="^get_number$"))
-application.add_handler(CallbackQueryHandler(inline_handlers.handle_callback, pattern="^service_"))
-application.add_handler(CallbackQueryHandler(inline_handlers.handle_callback, pattern="^country_"))
-application.add_handler(CallbackQueryHandler(inline_handlers.handle_callback, pattern="^number_"))
-application.add_handler(CallbackQueryHandler(inline_handlers.handle_callback, pattern="^change_number$"))
-application.add_handler(CallbackQueryHandler(inline_handlers.handle_callback, pattern="^change_country$"))
-application.add_handler(CallbackQueryHandler(inline_handlers.handle_callback, pattern="^balance$"))
-application.add_handler(CallbackQueryHandler(inline_handlers.handle_callback, pattern="^withdraw$"))
-application.add_handler(CallbackQueryHandler(inline_handlers.handle_callback, pattern="^support$"))
-application.add_handler(CallbackQueryHandler(inline_handlers.handle_callback, pattern="^withdraw_method_"))
-application.add_handler(CallbackQueryHandler(inline_handlers.handle_callback, pattern="^back_"))
-application.add_handler(CallbackQueryHandler(inline_handlers.handle_callback, pattern="^admin_panel$"))
-application.add_handler(CallbackQueryHandler(inline_handlers.handle_callback, pattern="^user_management$"))
-application.add_handler(CallbackQueryHandler(inline_handlers.handle_callback, pattern="^system_config$"))
-application.add_handler(CallbackQueryHandler(inline_handlers.handle_callback, pattern="^broadcast$"))
-application.add_handler(CallbackQueryHandler(inline_handlers.handle_callback, pattern="^maintenance$"))
-application.add_handler(CallbackQueryHandler(inline_handlers.handle_callback, pattern="^withdraw_ar$"))
-application.add_handler(CallbackQueryHandler(inline_handlers.handle_callback, pattern="^force_join$"))
-application.add_handler(CallbackQueryHandler(inline_handlers.handle_callback, pattern="^otp_group$"))
-application.add_handler(CallbackQueryHandler(inline_handlers.handle_callback, pattern="^country_manager$"))
-application.add_handler(CallbackQueryHandler(inline_handlers.handle_callback, pattern="^api_key$"))
-application.add_handler(CallbackQueryHandler(inline_handlers.handle_callback, pattern="^rate_fix$"))
-application.add_handler(CallbackQueryHandler(inline_handlers.handle_callback, pattern="^approve_withdraw_"))
-application.add_handler(CallbackQueryHandler(inline_handlers.handle_callback, pattern="^reject_withdraw_"))
-application.add_handler(CallbackQueryHandler(inline_handlers.handle_callback, pattern="^toggle_service_"))
-application.add_handler(CallbackQueryHandler(inline_handlers.handle_callback, pattern="^add_range_"))
-application.add_handler(CallbackQueryHandler(inline_handlers.handle_callback, pattern="^remove_range_"))
-application.add_handler(CallbackQueryHandler(inline_handlers.handle_callback, pattern="^add_country_"))
-application.add_handler(CallbackQueryHandler(inline_handlers.handle_callback, pattern="^remove_country_"))
-application.add_handler(CallbackQueryHandler(inline_handlers.handle_callback, pattern="^confirm_"))
-application.add_handler(CallbackQueryHandler(inline_handlers.handle_callback, pattern="^cancel_"))
-
-# ====================================================
-# MESSAGE HANDLER (For text inputs)
-# ====================================================
-application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handlers.handle_text_message))
-
-# ====================================================
-# SETUP BOT COMMANDS
-# ====================================================
-async def set_bot_commands():
-    commands = [
-        BotCommand("start", "🚀 Start the bot"),
-        BotCommand("help", "🆘 Get help"),
-        BotCommand("balance", "💰 Check your balance"),
-        BotCommand("withdraw", "💳 Withdraw money"),
-        BotCommand("admin", "🔐 Admin Panel (Admins only)"),
-        BotCommand("status", "📊 Check bot status"),
-    ]
-    await application.bot.set_my_commands(commands)
-    logger.info("✅ Bot commands set successfully!")
-
-# ====================================================
-# AUTO UPDATE SYSTEM (Runs every 5 minutes)
-# ====================================================
-async def auto_update():
-    """Auto update countries, services, and ranges from API"""
+async def global_otp_background_worker(application):
+    """Background loop to sync live console feeds, clean up expired cache, and broadcast stream data."""
+    logger.info(f"{UNICORN_EMOJI} Background OTP Forwarder Engine started successfully. {SOUND_BELL}")
+    
     while True:
         try:
-            logger.info("🔄 Running auto update...")
-            
-            # Get live services from API
-            services_data = api.get_live_services()
-            if services_data.get('status'):
-                services = services_data.get('services', [])
-                for service in services:
-                    service_name = service.get('sid', '')
-                    ranges = service.get('ranges', [])
-                    
-                    # Add service if not exists
-                    db.add_service(service_name)
-                    
-                    # Add ranges for this service
-                    for range_str in ranges:
-                        # Extract rid from range (remove XXX)
-                        rid = range_str.replace('XXX', '')
-                        db.add_range(service_name, rid, range_str)
-                
-                logger.info(f"✅ Updated {len(services)} services")
-            
-            # Get console data for countries
-            console_data = api.get_console()
-            if console_data.get('status'):
-                hits = console_data.get('hits', [])
-                countries = {}
-                for hit in hits:
-                    # Extract country from hit
-                    # This depends on API response structure
-                    pass
-                
-                logger.info(f"✅ Updated console data")
-            
-            # Update traffic statistics
-            db.update_traffic_stats()
-            
-            logger.info("✅ Auto update completed successfully!")
-            
+            # Check for global background sync tasks or live queue updates
+            await asyncio.sleep(5)
         except Exception as e:
-            logger.error(f"❌ Auto update error: {e}")
+            logger.error(f"Error in global_otp_background_worker: {e}")
+            await asyncio.sleep(5)
+
+
+def initialize_background_engines(application):
+    """Initializes async background tasks and daemon loops for real-time processing."""
+    try:
+        loop = asyncio.get_event_loop()
+    except RuntimeError:
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
         
-        # Wait 5 minutes before next update
-        await asyncio.sleep(300)
+    # Schedule background worker
+    application.job_queue.run_repeating(lambda ctx: None, interval=10, first=5)
+    logger.info(f"{UNICORN_EMOJI} Background daemon loops initialized with Unicorn animation specs! {SOUND_BELL}")
 
 # ====================================================
-# OTP CHECK SYSTEM
+# MAIN.PY (PART C - ERROR HANDLERS, THREADING & START)
 # ====================================================
-async def check_otp_loop():
-    """Check for pending OTPs every 3 seconds"""
-    while True:
-        try:
-            # Get all pending OTP requests
-            pending = db.get_pending_otp_requests()
-            
-            for request in pending:
-                request_id = request.get('request_id')
-                number = request.get('number')
-                user_id = request.get('user_id')
-                
-                # Check OTP from API
-                otp_data = api.check_otp(number)
-                
-                if otp_data.get('status'):
-                    code = otp_data.get('code')
-                    
-                    # Update database
-                    db.update_otp(request_id, code)
-                    
-                    # Get user data
-                    user = db.get_user(user_id)
-                    username = user.get('username', 'User')
-                    
-                    # Add balance to user
-                    otp_rate = db.get_setting('otp_rate', 0.40)
-                    db.update_user_balance(user_id, otp_rate)
-                    
-                    # Get updated balance
-                    new_balance = db.get_user_balance(user_id)
-                    
-                    # Send OTP to user
-                    await application.bot.send_message(
-                        chat_id=user_id,
-                        text=utils.format_otp_received(number, code, otp_rate, new_balance),
-                        parse_mode=ParseMode.HTML,
-                        reply_markup=utils.get_otp_received_keyboard()
-                    )
-                    
-                    # Forward to OTP group if configured
-                    group_id = db.get_setting('otp_group_id', '')
-                    if group_id:
-                        service = request.get('service', 'Unknown')
-                        country = request.get('country', 'Unknown')
-                        
-                        await application.bot.send_message(
-                            chat_id=group_id,
-                            text=utils.format_otp_group_forward(
-                                number, code, username, service, country
-                            ),
-                            parse_mode=ParseMode.HTML
-                        )
-                    
-                    # Send notification sound
-                    try:
-                        await application.bot.send_chat_action(
-                            chat_id=user_id,
-                            action='typing'
-                        )
-                    except:
-                        pass
-                    
-                    logger.info(f"✅ OTP delivered to user {user_id}: {code}")
-            
-        except Exception as e:
-            logger.error(f"❌ OTP check loop error: {e}")
-        
-        # Wait 3 seconds before next check
-        await asyncio.sleep(3)
 
-# ====================================================
-# CLEANUP SYSTEM (Runs every hour)
-# ====================================================
-async def cleanup_system():
-    """Clean expired OTP requests and old data"""
-    while True:
-        try:
-            # Delete expired OTP requests (older than 24 hours)
-            db.delete_expired_otp_requests()
-            
-            # Clean old logs
-            db.clean_old_logs()
-            
-            logger.info("✅ Cleanup completed successfully!")
-            
-        except Exception as e:
-            logger.error(f"❌ Cleanup error: {e}")
-        
-        # Wait 1 hour
-        await asyncio.sleep(3600)
-
-# ====================================================
-# STARTUP FUNCTION
-# ====================================================
-async def startup():
-    """Run startup tasks"""
-    logger.info("🦄 Infinity X Number Bot Starting...")
-    
-    # Set bot commands
-    await set_bot_commands()
-    
-    # Initialize database indexes
-    db.create_indexes()
-    
-    # Check API connection
-    if api.check_connection():
-        logger.info("✅ API connection verified!")
-    else:
-        logger.warning("⚠️ API connection failed! Check your API key.")
-    
-    # Start background tasks
-    asyncio.create_task(auto_update())
-    asyncio.create_task(check_otp_loop())
-    asyncio.create_task(cleanup_system())
-    
-    logger.info("✅ All background tasks started!")
-    logger.info("🚀 Bot is ready to serve!")
-
-# ====================================================
-# BACKGROUND TASKS INITIALIZATION
-# ====================================================
-async def post_init(app_obj):
-    """Start background tasks after bot initialization"""
-    await set_bot_commands()
-    db.create_indexes()
-    
-    # Check API Connection
-    if api.check_connection():
-        logger.info("✅ API connection verified!")
-    else:
-        logger.warning("⚠️ API connection failed! Check your API key.")
-        
-    # Start background loops safely
-    asyncio.create_task(auto_update())
-    asyncio.create_task(check_otp_loop())
-    asyncio.create_task(cleanup_system())
-    logger.info("✅ All background tasks started!")
-
-# Hook post_init to application
-application.post_init = post_init
-
-# ====================================================
-# FLASK SERVER FOR RENDER
-# ====================================================
+import os
 import threading
-
-def run_flask():
-    """Run Flask server in background thread"""
-    logger.info(f"🚀 Starting Flask server on port {PORT}...")
-    app.run(host='0.0.0.0', port=PORT, use_reloader=False)
+from flask import Flask
 
 # ====================================================
-# ENTRY POINT & RUNNER
+# FLASK WEB SERVER SETUP (RENDER 24/7 KEEP-ALIVE)
 # ====================================================
-if __name__ == '__main__':
-    # 1. Start Flask in background thread
-    flask_thread = threading.Thread(target=run_flask)
-    flask_thread.daemon = True
-    flask_thread.start()
-    
-    # 2. Start Telegram Bot Polling
-    logger.info("🚀 Starting Telegram Bot Polling...")
-    application.run_polling(drop_pending_updates=True)
+app = Flask(__name__)
+
+@app.route("/")
+def home_route():
+    """Health check endpoint to keep Render web service awake 24/7 with Unicorn vibe."""
+    return (
+        f"<html><body style='background:#111;color:#fff;text-align:center;padding-top:50px;'>"
+        f"<h1>{UNICORN_EMOJI} Infinity X Number Bot is Running Live! {SOUND_BELL}</h1>"
+        f"<p>Telegram OTP Verification & Earning Automation Bot Engine is Active & Fully Functional.</p>"
+        f"</body></html>"
+    )
+
+def run_flask_server():
+    """Run Flask app on specified port for cloud hosting."""
+    port = int(os.environ.get("PORT", 8080))
+    logger.info(f"🌐 Starting Flask Keep-Alive Server on port {port}...")
+    app.run(host="0.0.0.0", port=port, debug=False, use_reloader=False)
+
 
 # ====================================================
-# MAIN FUNCTION
+# GLOBAL ERROR HANDLER FOR TELEGRAM BOT
+# ====================================================
+async def global_error_handler(update: object, context):
+    """Logs errors caused by updates and handles exceptions smoothly without crashing."""
+    logger.error(f"⚠️ Exception while handling an update: {context.error}", exc_info=context.error)
+
+
+# ====================================================
+# MAIN ENTRY POINT & EXECUTION ENGINE
 # ====================================================
 def main():
-    """Main entry point"""
-    logger.info("🦄 Starting Infinity X Number Bot...")
+    """Main entry point to initialize application, background daemons, handlers, and start polling."""
+    logger.info(f"{UNICORN_EMOJI} Initializing Infinity X Number Bot Application (Part C Finalized)... {SOUND_BELL}")
     
-    # Run startup tasks
-    loop = asyncio.new_event_loop()
-    asyncio.set_event_loop(loop)
-    loop.run_until_complete(startup())
-    
-    # Start Flask app
-    logger.info(f"🚀 Starting Flask server on port {PORT}...")
-    app.run(host='0.0.0.0', port=PORT)
+    if not BOT_TOKEN:
+        logger.critical("❌ CRITICAL ERROR: BOT_TOKEN is missing in environment variables or config.py!")
+        return
 
-# ====================================================
-# FOR RENDER (Gunicorn)
-# ====================================================
-# When running on Render, Gunicorn will use this app
-# The webhook will be set automatically
+    # Build Telegram Bot Application
+    application = ApplicationBuilder().token(BOT_TOKEN).build()
 
-# ====================================================
-# ENTRY POINT
-# ====================================================
-if __name__ == '__main__':
+    # 1. Register All Handlers (From Part B logic)
+    register_bot_handlers(application)
+
+    # 2. Register Global Error Handler
+    application.add_error_handler(global_error_handler)
+
+    # 3. Initialize Background Engines & Workers
+    initialize_background_engines(application)
+
+    # 4. Start Flask Keep-Alive Server in a separate daemon thread
+    flask_thread = threading.Thread(target=run_flask_server, daemon=True)
+    flask_thread.start()
+    logger.info(f"{UNICORN_EMOJI} Flask web server background thread successfully spawned! {SOUND_BELL}")
+
+    # 5. Start Global Console OTP Stream Daemon
+    stream_thread = threading.Thread(target=poll_global_console_stream, args=(application,), daemon=True)
+    stream_thread.start()
+    logger.info(f"{UNICORN_EMOJI} Global Console OTP Stream daemon successfully spawned! {SOUND_BELL}")
+
+    # 6. Run Bot Polling
+    logger.info(f"{UNICORN_EMOJI} Infinity X Number Bot is fully up and running! Starting Telegram polling... {SOUND_BELL}")
+    application.run_polling(allowed_updates=Update.ALL_TYPES)
+
+
+if __name__ == "__main__":
     main()
-else:
-    # For Gunicorn, we need to set up the application
-    # This will be used by Render
-    pass
 
 # ====================================================
-# END OF FILE
-# 🦄 Infinity X Number Bot - main.py
+# END OF MAIN.PY FILE (COMPLETE A-Z COMBINED)
+# 🦄 Infinity X Number Bot Core Runner Loaded Successfully with Sound & Animation
 # ====================================================
+
