@@ -93,15 +93,16 @@ class VoltxSMSAPI:
                     json=data,
                     timeout=self.timeout
                 )
-            else:
-                raise ValueError(f"Unsupported method: {method}")
-            
-            # Check if response is JSON
-            try:
-                result = response.json()
-            except:
-                logger.error(f"❌ Invalid JSON response: {response.text[:200]}")
-                return None
+# Check if response is JSON
+try:
+    result = response.json()
+except Exception as json_err:
+    logger.error(f"❌ Non-JSON Response (Status Code {response.status_code}): {response.text[:300]}")
+    return {
+        'meta': {'code': response.status_code, 'status': 'invalid_json'},
+        'message': f"Server returned non-JSON response: {response.status_code}"
+    }
+
             
             # Check response status
             if response.status_code == 200:
