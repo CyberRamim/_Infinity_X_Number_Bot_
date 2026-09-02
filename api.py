@@ -49,7 +49,7 @@ class VoltxSMSAPI:
     # CONNECTION CHECK
     # ================================================
     
- def check_connection(self) -> bool:
+    def check_connection(self) -> bool:
         """Check if API connection is working"""
         try:
             response = self._make_request('GET', '/balance')
@@ -67,7 +67,7 @@ class VoltxSMSAPI:
     # REQUEST HANDLER
     # ================================================
     
-   def _make_request(
+    def _make_request(
         self,
         method: str,
         endpoint: str,
