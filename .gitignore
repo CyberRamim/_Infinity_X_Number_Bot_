@@ -1,13 +1,15 @@
-# ============================================
-# 🔒 ENVIRONMENT VARIABLES (গোপন ক্রেডেনশিয়াল)
-# ============================================
-.env
-.env.*
-!.env.example
+# ====================================================
+# .GITIGNORE FOR INFINITY X NUMBER BOT
+# ====================================================
 
-# ============================================
-# 🐍 PYTHON BYTECODE & BUILDS
-# ============================================
+# 1. Environment & Secret Config Files (Critical)
+.env
+env/
+venv/
+ENV/
+*.env
+
+# 2. Python Bytecode & Cache
 __pycache__/
 *.py[cod]
 *$py.class
@@ -25,138 +27,22 @@ parts/
 sdist/
 var/
 wheels/
+share/python-wheels/
 *.egg-info/
 .installed.cfg
 *.egg
 MANIFEST
 
-# ============================================
-# 📁 VIRTUAL ENVIRONMENTS
-# ============================================
-venv/
-env/
-ENV/
+# 3. Virtual Environments & IDEs
 .venv/
-virtualenv/
-pyenv/
-venv.bak/
-env.bak/
-
-# ============================================
-# 🖥️ IDE, EDITORS & OS METADATA
-# ============================================
 .vscode/
-!.vscode/settings.json
-!.vscode/tasks.json
-!.vscode/launch.json
-!.vscode/extensions.json
 .idea/
 *.swp
 *.swo
-*~
 .DS_Store
-.DS_Store?
-._*
-.Spotlight-V100
-.Trashes
-ehthumbs.db
-Thumbs.db
-Desktop.ini
-*.code-workspace
 
-# ============================================
-# 📊 DATABASES & LOCAL STORAGE
-# ============================================
-*.db
-*.sqlite
-*.sqlite3
-*.sqlite-journal
-*.db-journal
-*.mdb
-*.accdb
-bot_database.db
-
-# ============================================
-# 🤖 BOT SPECIFIC SESSIONS & CACHE
-# ============================================
-session.json
-bot_session.data
-*.session
-*.session-journal
-*.pickle
-*.pkl
-*.dat
-*.state
-*.cache
-
-# ============================================
-# 📝 LOGS & RUNTIME TRACES
-# ============================================
-logs/
+# 4. Logs & Local Database Backups
 *.log
-*.out
-*.err
-*.pid
-*.seed
-*.pid.lock
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-
-# ============================================
-# 📦 ARCHIVES & BACKUPS
-# ============================================
-backups/
-*.bak
-*.backup
-*.old
-*.orig
-*.tar
-*.gz
-*.tgz
-*.zip
-*.rar
-*.7z
-
-# ============================================
-# 🧪 TESTING & COVERAGE
-# ============================================
-.tox/
-.nox/
-.coverage
-.coverage.*
-.cache
-nosetests.xml
-coverage.xml
-*.cover
-*.py,cover
-.hypothesis/
-.pytest_cache/
-htmlcov/
-.mypy_cache/
-.ruff_cache/
-.pyright/
-.pytype/
-
-# ============================================
-# 🔐 CERTIFICATES & SENSITIVE KEYS
-# ============================================
-*.key
-*.pem
-*.crt
-*.csr
-*.p12
-*.pfx
-*.keystore
-*.truststore
-*.gpg
-*.asc
-*.sig
-
-# ============================================
-# 🌐 WHITELIST CRITICAL CONFIGS
-# ============================================
-!requirements.txt
-!Dockerfile
-!docker-compose.yml
-!docker-compose.yaml
+logs/
+database.db
+*.sqlite3
