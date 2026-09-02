@@ -131,16 +131,16 @@ async def global_otp_background_worker(application):
 
 
 def initialize_background_engines(application):
-    """Initializes async background tasks and daemon loops for real-time processing."""
+    """Initializes async background tasks safely without JobQueue dependency errors."""
     try:
-        loop = asyncio.get_event_loop()
-    except RuntimeError:
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
-        
-    # Schedule background worker
-    application.job_queue.run_repeating(lambda ctx: None, interval=10, first=5)
-    logger.info(f"{UNICORN_EMOJI} Background daemon loops initialized with Unicorn animation specs! {SOUND_BELL}")
+        # Check if job_queue is available before using it
+        if application.job_queue:
+            application.job_queue.run_repeating(lambda ctx: None, interval=10, first=5)
+            logger.info(f"{UNICORN_EMOJI} Background job queue initialized successfully! {SOUND_BELL}")
+        else:
+            logger.info(f"{UNICORN_EMOJI} Running with standalone background threads. {SOUND_BELL}")
+    except Exception as e:
+        logger.warning(f"JobQueue skipped safely: {e}")
 
 # ====================================================
 # MAIN.PY (PART C - ERROR HANDLERS, THREADING & START)
