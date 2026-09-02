@@ -209,7 +209,7 @@ if not application or not application.bot:
 # ====================================================
 # MESSAGE HANDLER (For text inputs)
 # ====================================================
-@application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handlers.handle_text_message))
+application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handlers.handle_text_message))
 
 # ====================================================
 # SETUP BOT COMMANDS
