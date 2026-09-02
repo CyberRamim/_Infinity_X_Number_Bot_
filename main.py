@@ -151,6 +151,15 @@ print("✅ InlineHandlers created successfully!")
 # ====================================================
 application = Application.builder().token(BOT_TOKEN).build()
 
+# ✅ ডিবাগ চেক (যোগ করুন)
+print(f"✅ Application created with token: {BOT_TOKEN[:10]}...")
+print(f"✅ Application type: {type(application)}")
+print(f"✅ Application bot: {application.bot}")
+
+if not application or not application.bot:
+    print("❌ CRITICAL: Application or bot is None!")
+    exit(1)
+
 # ====================================================
 # COMMAND HANDLERS
 # ====================================================
