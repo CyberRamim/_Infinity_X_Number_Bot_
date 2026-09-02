@@ -49,7 +49,7 @@ class VoltxSMSAPI:
     # CONNECTION CHECK
     # ================================================
     
-    def check_connection(self) -> bool:
+ def check_connection(self) -> bool:
         """Check if API connection is working"""
         try:
             response = self._make_request('GET', '/balance')
@@ -67,7 +67,7 @@ class VoltxSMSAPI:
     # REQUEST HANDLER
     # ================================================
     
-    def _make_request(
+   def _make_request(
         self,
         method: str,
         endpoint: str,
@@ -93,16 +93,15 @@ class VoltxSMSAPI:
                     json=data,
                     timeout=self.timeout
                 )
-# Check if response is JSON
-try:
-    result = response.json()
-except Exception as json_err:
-    logger.error(f"❌ Non-JSON Response (Status Code {response.status_code}): {response.text[:300]}")
-    return {
-        'meta': {'code': response.status_code, 'status': 'invalid_json'},
-        'message': f"Server returned non-JSON response: {response.status_code}"
-    }
-
+            else:
+                raise ValueError(f"Unsupported method: {method}")
+            
+            # Check if response is JSON
+            try:
+                result = response.json()
+            except Exception:
+                logger.error(f"❌ Non-JSON Response (Status Code {response.status_code}): {response.text[:300]}")
+                return None
             
             # Check response status
             if response.status_code == 200:
