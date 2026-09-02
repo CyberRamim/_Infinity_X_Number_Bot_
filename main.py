@@ -400,71 +400,50 @@ async def startup():
     logger.info("🚀 Bot is ready to serve!")
 
 # ====================================================
-# WEBHOOK ROUTES (Flask)
+# BACKGROUND TASKS INITIALIZATION
 # ====================================================
-@app.route('/', methods=['GET'])
-def home():
-    """Health check endpoint"""
-    return jsonify({
-        'status': 'ok',
-        'bot': 'Infinity X Number Bot',
-        'version': '1.0.0',
-        'timestamp': datetime.now().isoformat()
-    })
-
-@app.route(f'/{BOT_TOKEN}', methods=['POST'])
-async def webhook():
-    """Handle incoming webhook updates"""
-    try:
-        # Get update data
-        data = request.get_json()
-        
-        # Create update object
-        update = Update.de_json(data, application.bot)
-        
-        # Process update
-        await application.process_update(update)
-        
-        return 'ok', 200
-    except Exception as e:
-        logger.error(f"❌ Webhook error: {e}")
-        return 'error', 500
-
-@app.route('/set_webhook', methods=['GET'])
-def set_webhook():
-    """Set webhook URL"""
-    if not WEBHOOK_URL:
-        return jsonify({'error': 'WEBHOOK_URL not configured'}), 400
+async def post_init(app_obj):
+    """Start background tasks after bot initialization"""
+    await set_bot_commands()
+    db.create_indexes()
     
-    webhook_url = f"{WEBHOOK_URL}/{BOT_TOKEN}"
-    
-    try:
-        result = application.bot.set_webhook(webhook_url)
-        if result:
-            return jsonify({
-                'status': 'success',
-                'webhook_url': webhook_url,
-                'message': 'Webhook set successfully!'
-            })
-        else:
-            return jsonify({'error': 'Failed to set webhook'}), 500
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+    # Check API Connection
+    if api.check_connection():
+        logger.info("✅ API connection verified!")
+    else:
+        logger.warning("⚠️ API connection failed! Check your API key.")
+        
+    # Start background loops safely
+    asyncio.create_task(auto_update())
+    asyncio.create_task(check_otp_loop())
+    asyncio.create_task(cleanup_system())
+    logger.info("✅ All background tasks started!")
 
-@app.route('/delete_webhook', methods=['GET'])
-def delete_webhook():
-    """Delete webhook (for testing with polling)"""
-    try:
-        result = application.bot.delete_webhook()
-        if result:
-            return jsonify({
-                'status': 'success',
-                'message': 'Webhook deleted successfully!'
-            })
-        else:
-            return jsonify({'error': 'Failed to delete webhook'}), 500
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+# Hook post_init to application
+application.post_init = post_init
+
+# ====================================================
+# FLASK SERVER FOR RENDER
+# ====================================================
+import threading
+
+def run_flask():
+    """Run Flask server in background thread"""
+    logger.info(f"🚀 Starting Flask server on port {PORT}...")
+    app.run(host='0.0.0.0', port=PORT, use_reloader=False)
+
+# ====================================================
+# ENTRY POINT & RUNNER
+# ====================================================
+if __name__ == '__main__':
+    # 1. Start Flask in background thread
+    flask_thread = threading.Thread(target=run_flask)
+    flask_thread.daemon = True
+    flask_thread.start()
+    
+    # 2. Start Telegram Bot Polling
+    logger.info("🚀 Starting Telegram Bot Polling...")
+    application.run_polling(drop_pending_updates=True)
 
 # ====================================================
 # MAIN FUNCTION
