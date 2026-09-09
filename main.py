@@ -656,8 +656,8 @@ def generate_otp_display(service_name, raw_number, message_text):
         masked_number = f"{str(raw_number)[:3]}DXA{last_3}"
     else:
         masked_number = f"{raw_number[:3]}DXA{raw_number[-3:]}"
-else:
-    masked_number = raw_number
+    else:
+        masked_number = raw_number
         
     service_html, srv_eid = get_service_info_html(service_name)
     
