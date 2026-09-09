@@ -841,8 +841,9 @@ def voltx_sms_listener():
                     
                     # 1. Forward to Groups (RAM only tracking - resets on restart)
                     if sig not in global_forwarded_sigs:
-    global_forwarded_sigs.add(sig)
+                        global_forwarded_sigs.add(sig)
                         if otp_forward_groups:
+                
                             formatted_message, markup = generate_otp_display(detected_service, raw_number, msg_text)
                             send_otp_to_groups(formatted_message, markup)
                     
