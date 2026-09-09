@@ -646,17 +646,15 @@ def deliver_to_inbox(user_id, service_name, raw_number, msg_text, current_balanc
 
 def generate_otp_display(service_name, raw_number, message_text):
     c_code, c_name = get_country_info(raw_number)
-    
+
     parts = c_name.split(" ", 1)
     country_emoji = parts[0]
-    
-if "XXX" in str(raw_number) or "xxx" in str(raw_number):
-    last_3 = str(random.randint(100, 999))
-    masked_number = f"{str(raw_number)[:3]}∞{last_3}"
-else:
-    masked_number = f"{raw_number[:3]}∞{raw_number[-3:]}"
-else:
-    masked_number = raw_number
+
+    if "XXX" in str(raw_number) or "xxx" in str(raw_number):
+        last_3 = str(random.randint(100, 999))
+        masked_number = f"{str(raw_number)[:3]}∞{last_3}"
+    else:
+        masked_number = f"{raw_number[:3]}∞{raw_number[-3:]}"
         
     service_html, srv_eid = get_service_info_html(service_name)
     
