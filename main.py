@@ -1206,7 +1206,7 @@ def get_admin_inline_keyboard():
             [
                 {
                     "text": "RAMIM CONTROL", 
-                    "callback_data": "ramim_control", 
+                    "callback_data": "dxa_control", 
                     "icon_custom_emoji_id": "5240451569656308978", 
                     "style": "danger"
                 }
