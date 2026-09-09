@@ -651,11 +651,11 @@ def generate_otp_display(service_name, raw_number, message_text):
     country_emoji = parts[0]
 
     if len(raw_number) > 6:
-    if "XXX" in str(raw_number) or "xxx" in str(raw_number):
-        last_3 = str(random.randint(100, 999))
-        masked_number = f"{str(raw_number)[:3]}DXA{last_3}"
-    else:
-        masked_number = f"{raw_number[:3]}DXA{raw_number[-3:]}"
+        if "XXX" in str(raw_number) or "xxx" in str(raw_number):
+            last_3 = str(random.randint(100, 999))
+            masked_number = f"{str(raw_number)[:3]}DXA{last_3}"
+        else:
+            masked_number = f"{raw_number[:3]}DXA{raw_number[-3:]}"
     else:
         masked_number = raw_number
         
