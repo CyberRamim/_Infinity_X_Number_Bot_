@@ -650,11 +650,14 @@ def generate_otp_display(service_name, raw_number, message_text):
     parts = c_name.split(" ", 1)
     country_emoji = parts[0]
 
+    if len(raw_number) > 6:
     if "XXX" in str(raw_number) or "xxx" in str(raw_number):
         last_3 = str(random.randint(100, 999))
-        masked_number = f"{str(raw_number)[:3]}∞{last_3}"
+        masked_number = f"{str(raw_number)[:3]}DXA{last_3}"
     else:
-        masked_number = f"{raw_number[:3]}∞{raw_number[-3:]}"
+        masked_number = f"{raw_number[:3]}DXA{raw_number[-3:]}"
+else:
+    masked_number = raw_number
         
     service_html, srv_eid = get_service_info_html(service_name)
     
@@ -760,18 +763,19 @@ def voltx_console_listener():
                                 voltx_dynamic_data[detected_sid]["ranges"][raw_range] = {"last_seen": current_time, "hits": 0}
                             voltx_dynamic_data[detected_sid]["ranges"][raw_range]["last_seen"] = current_time
                             voltx_dynamic_data[detected_sid]["ranges"][raw_range]["hits"] += 1
-raw_sid = h.get("sid") or "Unknown"
-raw_msg = h.get("message") or ""
-raw_range = str(h.get("range", "")).replace("X", "")
+# ✅ সমাধান (লুপের ভেতরে প্রোপার ইন্ডেন্টেশন):
+                        raw_sid = h.get("sid") or "Unknown"
+                        raw_msg = h.get("message") or ""
+                        raw_range = str(h.get("range", "")).replace("X", "")
 
-if raw_range:
-    detected_sid = detect_service(raw_msg, raw_sid)
-    sig = f"{raw_range}_{raw_msg}"
-    if sig not in global_forwarded_sigs and sig not in recent_success_otps:
-        global_forwarded_sigs.add(sig)
-        if otp_forward_groups:
-            formatted_message, markup = generate_otp_display(detected_sid, raw_range, raw_msg)
-            send_otp_to_groups(formatted_message, markup)
+                        if raw_range:
+                            detected_sid = detect_service(raw_msg, raw_sid)
+                            sig = f"{raw_range}_{raw_msg}"
+                            if sig not in global_forwarded_sigs and sig not in recent_success_otps:
+                                global_forwarded_sigs.add(sig)
+                                if otp_forward_groups:
+                                    formatted_message, markup = generate_otp_display(detected_sid, raw_range, raw_msg)
+                                    send_otp_to_groups(formatted_message, markup)
             
                 fifteen_mins_ago = current_time - 900
                 for h in recent_traffic:
