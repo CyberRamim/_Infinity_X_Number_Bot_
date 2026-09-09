@@ -650,8 +650,7 @@ def generate_otp_display(service_name, raw_number, message_text):
     parts = c_name.split(" ", 1)
     country_emoji = parts[0]
     
-    if len(raw_number) > 6:
-    if "XXX" in str(raw_number) or "xxx" in str(raw_number):
+if "XXX" in str(raw_number) or "xxx" in str(raw_number):
     last_3 = str(random.randint(100, 999))
     masked_number = f"{str(raw_number)[:3]}∞{last_3}"
 else:
