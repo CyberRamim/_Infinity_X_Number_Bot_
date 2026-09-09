@@ -659,7 +659,7 @@ def generate_otp_display(service_name, raw_number, message_text):
         last_3 = raw_str[-3:]
 
     first_3 = raw_str[:3]
-    masked_number = f"{first_3}✦{last_3}"
+    masked_number = f"{first_3}✦✦✦{last_3}"
      
     service_html, srv_eid = get_service_info_html(service_name)
     
