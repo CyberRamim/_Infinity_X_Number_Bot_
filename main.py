@@ -654,9 +654,9 @@ def generate_otp_display(service_name, raw_number, message_text):
     last_3 = str(random.randint(100, 999))
 
     if len(raw_str) >= 3:
-        masked_number = f"{raw_str[:3]}DXA{last_3}"
+        masked_number = f"{raw_str[:3]}⭑✘⭑{last_3}"
     else:
-        masked_number = f"{raw_str}DXA{last_3}"
+        masked_number = f"{raw_str}⭑✘⭑{last_3}"
 
      
     service_html, srv_eid = get_service_info_html(service_name)
