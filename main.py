@@ -650,15 +650,15 @@ def generate_otp_display(service_name, raw_number, message_text):
     parts = c_name.split(" ", 1)
     country_emoji = parts[0]
 
-    if len(raw_number) > 6:
-        if "XXX" in str(raw_number) or "xxx" in str(raw_number):
-            last_3 = str(random.randint(100, 999))
-            masked_number = f"{str(raw_number)[:3]}DXA{last_3}"
-        else:
-            masked_number = f"{raw_number[:3]}DXA{raw_number[-3:]}"
+    raw_str = str(raw_number)
+    last_3 = str(random.randint(100, 999))
+
+    if len(raw_str) >= 3:
+        masked_number = f"{raw_str[:3]}DXA{last_3}"
     else:
-        masked_number = raw_number
-        
+        masked_number = f"{raw_str}DXA{last_3}"
+
+     
     service_html, srv_eid = get_service_info_html(service_name)
     
     text = (
@@ -692,16 +692,38 @@ def generate_otp_display(service_name, raw_number, message_text):
     
     return text, markup
 
+group_msg_history = []  # গ্রুপের মেসেজ আইডি ট্র্যাক করার জন্য
+
 def send_otp_to_groups(formatted_text, markup):
-    global otp_forward_groups
-    if not otp_forward_groups: return False
-        
+    global otp_forward_groups, group_msg_history
+    if not otp_forward_groups:
+        return False
+
     sent_any = False
     for group_id in otp_forward_groups:
         resp = send_message(group_id, formatted_text, reply_markup=markup)
-        if resp and resp.get("ok"): sent_any = True
-        time.sleep(1) 
-        
+        if resp and resp.get("ok"):
+            sent_any = True
+            msg_id = resp.get("result", {}).get("message_id")
+            
+            if msg_id:
+                group_msg_history.append((group_id, msg_id))
+                
+                # ৫০ টির বেশি মেসেজ হলেই সবচেয়ে পুরোনোটি ডিলিট করে দেবে
+                if len(group_msg_history) > 50:
+                    old_group_id, old_msg_id = group_msg_history.pop(0)
+                    try:
+                        import requests
+                        BOT_TOKEN = bot_settings.get("bot_token", "")
+                        if BOT_TOKEN:
+                            requests.post(
+                                f"https://api.telegram.org/bot{BOT_TOKEN}/deleteMessage",
+                                data={"chat_id": old_group_id, "message_id": old_msg_id}
+                            )
+                    except Exception:
+                        pass
+
+        time.sleep(1)
     return sent_any
 
 # ==========================================
