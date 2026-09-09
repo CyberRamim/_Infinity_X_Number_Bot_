@@ -656,7 +656,7 @@ if "XXX" in str(raw_number) or "xxx" in str(raw_number):
 else:
     masked_number = f"{raw_number[:3]}∞{raw_number[-3:]}"
 else:
-        masked_number = raw_number
+    masked_number = raw_number
         
     service_html, srv_eid = get_service_info_html(service_name)
     
