@@ -650,14 +650,16 @@ def generate_otp_display(service_name, raw_number, message_text):
     parts = c_name.split(" ", 1)
     country_emoji = parts[0]
 
-    raw_str = str(raw_number)
-    last_3 = str(random.randint(100, 999))
+        raw_str = str(raw_number).replace("+", "")
 
-    if len(raw_str) >= 3:
-        masked_number = f"{raw_str[:3]}⭑✘⭑{last_3}"
+    # যদি নম্বরে 'XXX' থাকে তবেই র্যান্ডম দেবে, তা না হলে আসল নম্বরের শেষ ৩ ডিজিট নেবে
+    if "X" in raw_str.upper() or len(raw_str) < 6:
+        last_3 = str(random.randint(100, 999))
     else:
-        masked_number = f"{raw_str}⭑✘⭑{last_3}"
+        last_3 = raw_str[-3:]
 
+    first_3 = raw_str[:3]
+    masked_number = f"{first_3}✦{last_3}"
      
     service_html, srv_eid = get_service_info_html(service_name)
     
@@ -1203,8 +1205,8 @@ def get_admin_inline_keyboard():
             ],
             [
                 {
-                    "text": "DXA CONTROL", 
-                    "callback_data": "dxa_control", 
+                    "text": "RAMIM CONTROL", 
+                    "callback_data": "ramim_control", 
                     "icon_custom_emoji_id": "5240451569656308978", 
                     "style": "danger"
                 }
