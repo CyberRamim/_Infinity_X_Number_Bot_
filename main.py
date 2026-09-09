@@ -650,7 +650,7 @@ def generate_otp_display(service_name, raw_number, message_text):
     parts = c_name.split(" ", 1)
     country_emoji = parts[0]
 
-        raw_str = str(raw_number).replace("+", "")
+    raw_str = str(raw_number).replace("+", "")
 
     # যদি নম্বরে 'XXX' থাকে তবেই র্যান্ডম দেবে, তা না হলে আসল নম্বরের শেষ ৩ ডিজিট নেবে
     if "X" in raw_str.upper() or len(raw_str) < 6:
